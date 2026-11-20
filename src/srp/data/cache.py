@@ -1,10 +1,13 @@
-"""Parquet data cache with verifiable metadata and age checks. Concept: docs/learn/02_data_layer.md#cache"""
+"""Parquet data cache with verifiable metadata and age checks.
+
+Concept: docs/learn/02_data_layer.md#cache
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -42,10 +45,14 @@ class ParquetCache:
             return None
         try:
             metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-            if metadata["ticker"] != ticker.upper() or metadata["start"] != str(start) or metadata["end"] != str(end):
+            if (
+                metadata["ticker"] != ticker.upper()
+                or metadata["start"] != str(start)
+                or metadata["end"] != str(end)
+            ):
                 return None
             written = datetime.fromisoformat(metadata["downloaded_at"])
-            stale = datetime.now(timezone.utc) - written.astimezone(timezone.utc) > max_age
+            stale = datetime.now(UTC) - written.astimezone(UTC) > max_age
             if stale and not allow_stale:
                 return None
             frame = pd.read_parquet(data_path)
@@ -59,7 +66,9 @@ class ParquetCache:
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
             return None
 
-    def save(self, ticker: str, frame: pd.DataFrame, start: date | str, end: date | str | None = None) -> Path:
+    def save(
+        self, ticker: str, frame: pd.DataFrame, start: date | str, end: date | str | None = None
+    ) -> Path:
         """Atomically persist parquet and metadata after a successful fetch."""
         data_path, meta_path = self._paths(ticker, start, end)
         temp_path = data_path.with_suffix(".tmp.parquet")
@@ -77,7 +86,7 @@ class ParquetCache:
             "ticker": ticker.upper(),
             "start": str(start),
             "end": str(end),
-            "downloaded_at": datetime.now(timezone.utc).isoformat(),
+            "downloaded_at": datetime.now(UTC).isoformat(),
             "yfinance_version": yfinance_version,
             "rows": len(frame),
             "columns": list(map(str, frame.columns)),

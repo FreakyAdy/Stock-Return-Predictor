@@ -32,7 +32,11 @@ def _column_frame(raw: pd.DataFrame, ticker: str) -> pd.DataFrame:
                 selected = frame.loc[:, matches]
                 selected.columns = selected.columns.droplevel(level)
                 break
-        if selected is None and frame.columns.nlevels == 2 and len(set(frame.columns.get_level_values(1))) == 1:
+        if (
+            selected is None
+            and frame.columns.nlevels == 2
+            and len(set(frame.columns.get_level_values(1))) == 1
+        ):
             selected = frame.droplevel(1, axis=1)
         if selected is None:
             return pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([], name="Date"))
@@ -98,6 +102,10 @@ def download_prices(
             last_error = exc
             if attempt + 1 < retries:
                 delay = backoff_seconds * (2**attempt)
-                logger.warning("Market data request failed (%s); retrying in %.1f seconds", exc, delay)
+                logger.warning(
+                    "Market data request failed (%s); retrying in %.1f seconds", exc, delay
+                )
                 time.sleep(delay)
-    raise DataDownloadError(f"download failed after {retries} attempts: {last_error}") from last_error
+    raise DataDownloadError(
+        f"download failed after {retries} attempts: {last_error}"
+    ) from last_error

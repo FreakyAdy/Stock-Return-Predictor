@@ -1,4 +1,7 @@
-"""Append-only JSONL event persistence and materialized snapshots. Concept: docs/learn/13_visualization.md#recording-and-replay"""
+"""Append-only JSONL event persistence and materialized snapshots.
+
+Concept: docs/learn/13_visualization.md#recording-and-replay
+"""
 
 from __future__ import annotations
 

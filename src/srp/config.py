@@ -1,4 +1,7 @@
-"""Typed, validated application configuration. Concept: docs/learn/11_engineering_practices.md#configuration"""
+"""Typed, validated application configuration.
+
+Concept: docs/learn/11_engineering_practices.md#configuration-driven-runs
+"""
 
 from __future__ import annotations
 
@@ -7,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -25,7 +28,9 @@ class ValidationPolicy(StrEnum):
 
 
 class DataConfig(StrictModel):
-    tickers: list[str] = Field(default_factory=lambda: ["SPY", "QQQ", "AAPL", "MSFT", "JPM", "XOM", "^VIX"])
+    tickers: list[str] = Field(
+        default_factory=lambda: ["SPY", "QQQ", "AAPL", "MSFT", "JPM", "XOM", "^VIX"]
+    )
     benchmark: str = "SPY"
     vix_ticker: str = "^VIX"
     start_date: date = date(2012, 1, 1)
@@ -72,11 +77,16 @@ class ValidationConfig(StrictModel):
     def require_rolling_window(self) -> ValidationConfig:
         if self.mode == "rolling" and self.rolling_window is None:
             raise ValueError("rolling_window is required in rolling mode")
+        if self.mode == "rolling" and int(self.rolling_window or 0) < self.initial_train_size:
+            raise ValueError("rolling_window must be at least initial_train_size")
         return self
 
 
 class ModelConfig(StrictModel):
-    name: str = Field(default="random_forest", pattern="^(zero|mean|momentum|ridge|logistic|random_forest|lstm|lightgbm)$")
+    name: str = Field(
+        default="random_forest",
+        pattern="^(zero|mean|momentum|ridge|logistic|random_forest|lstm|lightgbm)$",
+    )
     task: str = Field(default="regression", pattern="^(regression|classification)$")
     random_seed: int = 42
     n_estimators: int = Field(default=150, ge=10, le=2000)
@@ -92,9 +102,28 @@ class ModelConfig(StrictModel):
     lstm_weight_decay: float = Field(default=0.0001, ge=0)
     lstm_batch_size: int = Field(default=64, ge=1)
 
+    @field_validator("max_features")
+    @classmethod
+    def validate_max_features(cls, value: str | float) -> str | float:
+        if isinstance(value, str) and value not in {"sqrt", "log2"}:
+            raise ValueError("max_features must be sqrt, log2, or a fraction in (0, 1]")
+        if isinstance(value, float) and not 0 < value <= 1:
+            raise ValueError("numeric max_features must be in (0, 1]")
+        return value
+
+    @model_validator(mode="after")
+    def validate_model_task(self) -> ModelConfig:
+        if self.name == "logistic" and self.task != "classification":
+            raise ValueError("logistic model requires classification task")
+        if self.name == "ridge" and self.task != "regression":
+            raise ValueError("ridge model requires regression task")
+        return self
+
 
 class BacktestConfig(StrictModel):
-    signal: str = Field(default="sign", pattern="^(sign|threshold|probability|volatility_target|long_only)$")
+    signal: str = Field(
+        default="sign", pattern="^(sign|threshold|probability|volatility_target|long_only)$"
+    )
     threshold: float = Field(default=0.0, ge=0)
     timing: str = Field(default="close_to_close", pattern="^(close_to_close|next_open)$")
     commission_bps: float = Field(default=2.0, ge=0)
@@ -109,8 +138,8 @@ class MonteCarloConfig(StrictModel):
     n_resamples: int = Field(default=10_000, ge=100)
     seed: int = 2026
     block_length: int | None = Field(default=None, ge=1)
-    sensitivity_costs_bps: list[float] = Field(default_factory=lambda: [0, 1, 5, 10, 20])
-    sensitivity_thresholds: list[float] = Field(default_factory=lambda: [0, 0.001, 0.002, 0.005])
+    sensitivity_costs_bps: list[float] = Field(default_factory=lambda: [0.0, 1.0, 5.0, 10.0, 20.0])
+    sensitivity_thresholds: list[float] = Field(default_factory=lambda: [0.0, 0.001, 0.002, 0.005])
     sensitivity_refit_frequencies: list[int] = Field(default_factory=lambda: [1, 5, 21])
     permutation_resamples: int = Field(default=1000, ge=100)
 

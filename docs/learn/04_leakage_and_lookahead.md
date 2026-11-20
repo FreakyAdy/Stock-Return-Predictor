@@ -1,9 +1,9 @@
 # Leakage and lookahead
 
-### Target alignment: close t predicts close t+1
+### Target alignment
 **One-line definition:** A target is the future quantity the model is asked to predict.
 **Why it matters here:** A one-row shift mistake can make a model appear accurate because its label is already present in its input.
-**How it works:** For each date t, the regression label is `log(Close[t+1] / Close[t])`. Features at t use bars available through that same close. Classification stores the return sign and can mark tiny moves unlabeled with a dead-zone threshold.
+**How it works:** For each date t, the regression label is `log(Close[t+1] / Close[t])`. Features at t use bars available through that same close. Classification stores a binary label (one for up, zero for nonpositive) and can mark tiny moves unlabeled with a dead-zone threshold.
 **Tiny example:** The live AAPL close-to-close return from 2025-01-02 to 2025-01-03 was -0.00201145; the target is attached to the first date.
 **In our code:** `src/srp/features/targets.py::build_targets`
 **Common mistake:** Shifting features instead of the target and silently forecasting a return already observed.
@@ -29,3 +29,13 @@ Every feature value at the chosen date.
 **Common mistake:** Assuming a model API can identify a leaked column from its numeric values alone.
 **Quick check:** Does the detector prove every surviving column is safe?
 No. Chronology and domain review remain necessary.
+
+### Fold-local scaling
+**One-line definition:** Scaling learns feature centers and spreads from a training window, then reuses those values on later data.
+**Why it matters here:** Fitting a scaler on the whole history lets test-period distributions influence the training representation.
+**How it works:** Ridge and Logistic use a pipeline with a median imputer and standard scaler fitted inside each outer training fold. The LSTM also fits its imputer and scaler only on the rows passed to `fit`; test rows are transformed with those saved parameters.
+**Tiny example:** The executed test replaces a test-period feature with 1,000,000,000 and confirms the fitted training mean remains exactly the mean of the first 50 training rows.
+**In our code:** `src/srp/models/factory.py::LinearModel.fit`
+**Common mistake:** Scaling the full dataset before calling a time-series split.
+**Quick check:** Does a held-out extreme value move the fitted training mean?
+No. It is only transformed after the mean is learned.

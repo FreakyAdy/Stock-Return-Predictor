@@ -1,4 +1,7 @@
-"""Feature/target separation and fold-ready observations. Concept: docs/learn/04_leakage_and_lookahead.md#target-alignment"""
+"""Feature/target separation and fold-ready observations.
+
+Concept: docs/learn/04_leakage_and_lookahead.md#target-feature-separation
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,9 @@ TARGET_COLUMNS = frozenset({"target_return", "target_class"})
 LEAK_NAME = re.compile(r"(^|[_-])(target|future|label|lead)([_-]|$)", flags=re.IGNORECASE)
 
 
-def validate_feature_columns(feature_columns: list[str], target_columns: set[str] | None = None) -> None:
+def validate_feature_columns(
+    feature_columns: list[str], target_columns: set[str] | None = None
+) -> None:
     """Reject target labels and conventionally named future/label columns in model inputs."""
     forbidden = TARGET_COLUMNS | (target_columns or set())
     overlap = forbidden.intersection(feature_columns)

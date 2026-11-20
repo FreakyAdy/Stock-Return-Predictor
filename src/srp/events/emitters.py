@@ -1,4 +1,7 @@
-"""Stage instrumentation helper. Concept: docs/learn/13_visualization.md#pipeline-instrumentation"""
+"""Stage instrumentation helper.
+
+Concept: docs/learn/13_visualization.md#observer-purity-and-overhead
+"""
 
 from __future__ import annotations
 
@@ -26,7 +29,12 @@ def stage_events(
     try:
         yield
     except Exception as exc:
-        events.emit("run_failed", {"error": str(exc), "error_type": type(exc).__name__}, stage=name, critical=True)
+        events.emit(
+            "run_failed",
+            {"error": str(exc), "error_type": type(exc).__name__},
+            stage=name,
+            critical=True,
+        )
         raise
     else:
         elapsed = time.perf_counter() - started

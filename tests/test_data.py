@@ -14,7 +14,13 @@ from srp.data.validation import validate_data
 
 def _bars(index: pd.DatetimeIndex) -> pd.DataFrame:
     return pd.DataFrame(
-        {"Open": [100.0] * len(index), "High": [101.0] * len(index), "Low": [99.0] * len(index), "Close": [100.0] * len(index), "Volume": [1000] * len(index)},
+        {
+            "Open": [100.0] * len(index),
+            "High": [101.0] * len(index),
+            "Low": [99.0] * len(index),
+            "Close": [100.0] * len(index),
+            "Volume": [1000] * len(index),
+        },
         index=index,
     )
 
@@ -40,9 +46,13 @@ def test_downloader_uses_explicit_adjustment_and_retries_empty() -> None:
         if len(calls) == 1:
             return pd.DataFrame()
         columns = pd.MultiIndex.from_product([["AAPL"], ["Open", "High", "Low", "Close", "Volume"]])
-        return pd.DataFrame([[100, 101, 99, 100, 10], [101, 102, 100, 101, 12]], index=index, columns=columns)
+        return pd.DataFrame(
+            [[100, 101, 99, 100, 10], [101, 102, 100, 101, 12]], index=index, columns=columns
+        )
 
-    result = download_prices(["aapl"], "2024-01-01", retries=2, backoff_seconds=0.001, downloader=fetch)
+    result = download_prices(
+        ["aapl"], "2024-01-01", retries=2, backoff_seconds=0.001, downloader=fetch
+    )
     assert len(calls) == 2
     assert calls[-1]["auto_adjust"] is True
     assert calls[-1]["multi_level_index"] is True
@@ -91,7 +101,11 @@ def test_validation_flags_outlier_and_can_drop_invalid_price() -> None:
 
 def test_validation_fail_policy_raises_for_short_history() -> None:
     with pytest.raises(ValueError, match="insufficient_history"):
-        validate_data({"AAPL": _bars(pd.date_range("2024-01-02", periods=2, freq="B"))}, min_history=10, policy="fail")
+        validate_data(
+            {"AAPL": _bars(pd.date_range("2024-01-02", periods=2, freq="B"))},
+            min_history=10,
+            policy="fail",
+        )
 
 
 def test_universe_loader_deduplicates_and_normalizes() -> None:

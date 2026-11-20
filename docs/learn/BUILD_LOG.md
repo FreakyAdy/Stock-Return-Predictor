@@ -16,3 +16,9 @@
 - Added a future-perturbation test across all 7 feature families plus a name-based target-leakage sanity guard; all 12 feature/event tests pass.
 - Added versioned Pydantic event envelopes, a bounded background dispatcher, recorder, replay, and real data/feature stage events. Critical boundaries block under backpressure; progress and resource events can be dropped.
 - The first 5% observer-overhead check measured 26.2% because feature summaries were built even without a listener. Moving summary construction behind the subscriber check brought the benchmark back under the 5% budget while keeping outputs identical.
+
+## Phase 4 — models and walk-forward validation
+- Added zero, training-mean, momentum, Ridge, Logistic, batched Random Forest, optional LightGBM, and PyTorch LSTM implementations behind one fit/predict/probability/importance/save interface.
+- Walk-forward folds now support expanding and rolling histories, per-refit test blocks, a purge gap, OOS prediction metrics, fold events, and an RF grid search confined to inner chronological splits.
+- LSTM scaling is fitted only on the supplied training window; training uses chronological validation, gradient clipping, a plateau scheduler, early stopping, deterministic seeds, CPU/GPU selection, and regression/classification losses.
+- Early tests exposed too-small config-valid train windows and a mistaken hand-computed RMSE expectation; fixtures now use valid chronology and the RMSE/R² assertions match the executed formula. Ruff and mypy both pass; 34 tests pass after this phase.

@@ -18,7 +18,10 @@ def _prices(n: int = 320, seed: int = 5) -> pd.DataFrame:
     high = np.maximum(open_price, close) * 1.005
     low = np.minimum(open_price, close) * 0.995
     volume = rng.integers(100_000, 1_000_000, n)
-    return pd.DataFrame({"Open": open_price, "High": high, "Low": low, "Close": close, "Volume": volume}, index=index)
+    return pd.DataFrame(
+        {"Open": open_price, "High": high, "Low": low, "Close": close, "Volume": volume},
+        index=index,
+    )
 
 
 def test_targets_are_next_close_log_return_and_dead_zone() -> None:
@@ -33,7 +36,30 @@ def test_targets_are_next_close_log_return_and_dead_zone() -> None:
 def test_feature_families_are_present_and_no_raw_close() -> None:
     prices = _prices()
     features = engineer_features(prices, "AAPL", benchmark_prices=prices, vix_prices=prices)
-    expected_prefixes = ["ret_lag_", "price_sma_", "price_ema_", "sma_cross_", "vol_", "range_", "mom_", "rsi_", "macd_", "bollinger_", "price_z_", "rolling_skew_", "volume_", "obv_", "dollar_volume_", "spy_", "beta_", "corr_", "vix_", "dow_", "month_", "turn_of_month"]
+    expected_prefixes = [
+        "ret_lag_",
+        "price_sma_",
+        "price_ema_",
+        "sma_cross_",
+        "vol_",
+        "range_",
+        "mom_",
+        "rsi_",
+        "macd_",
+        "bollinger_",
+        "price_z_",
+        "rolling_skew_",
+        "volume_",
+        "obv_",
+        "dollar_volume_",
+        "spy_",
+        "beta_",
+        "corr_",
+        "vix_",
+        "dow_",
+        "month_",
+        "turn_of_month",
+    ]
     names = list(features.columns)
     assert all(any(name.startswith(prefix) for name in names) for prefix in expected_prefixes)
     assert "Close" not in names
@@ -50,21 +76,33 @@ def test_no_lookahead_all_feature_families() -> None:
     changed_benchmark = benchmark.copy()
     changed_vix = vix.copy()
     changed_prices.loc[changed_prices.index > asof, ["Open", "High", "Low", "Close", "Volume"]] *= 4
-    changed_benchmark.loc[changed_benchmark.index > asof, ["Open", "High", "Low", "Close", "Volume"]] *= 3
+    changed_benchmark.loc[
+        changed_benchmark.index > asof, ["Open", "High", "Low", "Close", "Volume"]
+    ] *= 3
     changed_vix.loc[changed_vix.index > asof, ["Open", "High", "Low", "Close", "Volume"]] *= 2
-    perturbed = engineer_features(changed_prices, "AAPL", benchmark_prices=changed_benchmark, vix_prices=changed_vix)
+    perturbed = engineer_features(
+        changed_prices, "AAPL", benchmark_prices=changed_benchmark, vix_prices=changed_vix
+    )
     groups = {
         "returns": [c for c in original if c.startswith("ret_lag_")],
-        "moving_averages": [c for c in original if c.startswith(("price_sma_", "price_ema_", "sma_cross_"))],
+        "moving_averages": [
+            c for c in original if c.startswith(("price_sma_", "price_ema_", "sma_cross_"))
+        ],
         "volatility": [c for c in original if c.startswith(("vol_", "range_"))],
-        "momentum": [c for c in original if c.startswith(("mom_", "rsi_", "macd_", "bollinger_", "price_z_", "rolling_"))],
+        "momentum": [
+            c
+            for c in original
+            if c.startswith(("mom_", "rsi_", "macd_", "bollinger_", "price_z_", "rolling_"))
+        ],
         "volume": [c for c in original if c.startswith(("volume_", "obv_", "dollar_volume_"))],
         "market": [c for c in original if c.startswith(("spy_", "vix_", "beta_", "corr_"))],
         "calendar": [c for c in original if c.startswith(("dow_", "month_", "turn_of_month"))],
     }
     assert all(columns for columns in groups.values())
     for family, columns in groups.items():
-        pd.testing.assert_series_equal(original.loc[asof, columns], perturbed.loc[asof, columns], check_names=False, obj=family)
+        pd.testing.assert_series_equal(
+            original.loc[asof, columns], perturbed.loc[asof, columns], check_names=False, obj=family
+        )
 
 
 def test_target_leakage_detector_catches_shifted_future_target() -> None:

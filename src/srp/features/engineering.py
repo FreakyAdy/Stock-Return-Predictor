@@ -1,4 +1,7 @@
-"""Backward-looking stationary feature families. Concept: docs/learn/03_features.md#feature-families"""
+"""Backward-looking stationary feature families.
+
+Concept: docs/learn/03_features.md#lagged-returns
+"""
 
 from __future__ import annotations
 
@@ -6,9 +9,9 @@ import numpy as np
 import pandas as pd
 
 from srp.config import FeatureConfig
-from srp.features.targets import build_targets
 from srp.events.bus import EventEmitter
 from srp.events.emitters import stage_events
+from srp.features.targets import build_targets
 
 EPSILON = 1e-12
 
@@ -118,7 +121,9 @@ def engineer_features(
     out["macd_hist_norm"] = (macd - macd_signal) / close
     bollinger_mean = close.rolling(20, min_periods=20).mean()
     bollinger_std = close.rolling(20, min_periods=20).std(ddof=1)
-    out["bollinger_pct_b"] = (close - (bollinger_mean - 2 * bollinger_std)) / (4 * bollinger_std.replace(0, np.nan))
+    out["bollinger_pct_b"] = (close - (bollinger_mean - 2 * bollinger_std)) / (
+        4 * bollinger_std.replace(0, np.nan)
+    )
     for window in (20, 60):
         out[f"price_z_{window}"] = _rolling_zscore(close, window)
         out[f"rolling_skew_{window}"] = log_return.rolling(window, min_periods=window).skew()
@@ -135,7 +140,9 @@ def engineer_features(
         dollar_z = _rolling_zscore(log_dollar_volume, window)
         out[f"dollar_volume_z_{window}"] = dollar_z
     signed_volume = np.sign(log_return).fillna(0) * volume
-    out["obv_change_20"] = signed_volume.rolling(20, min_periods=20).sum() / volume.rolling(20, min_periods=20).sum().replace(0, np.nan)
+    out["obv_change_20"] = signed_volume.rolling(20, min_periods=20).sum() / volume.rolling(
+        20, min_periods=20
+    ).sum().replace(0, np.nan)
 
     # Market context is lagged one session for NSE listings because US closes later.
     nse_asset = ticker.upper().endswith(".NS")
@@ -146,10 +153,14 @@ def engineer_features(
         for window in (5, 20):
             out[f"spy_vol_{window}"] = spy_return.rolling(window, min_periods=window).std(ddof=1)
         aligned_returns = pd.concat([log_return.rename("asset"), spy_return.rename("spy")], axis=1)
-        covariance = aligned_returns["asset"].rolling(60, min_periods=20).cov(aligned_returns["spy"])
+        covariance = (
+            aligned_returns["asset"].rolling(60, min_periods=20).cov(aligned_returns["spy"])
+        )
         benchmark_variance = aligned_returns["spy"].rolling(60, min_periods=20).var(ddof=1)
         out["beta_spy_60"] = covariance / benchmark_variance.replace(0, np.nan)
-        out["corr_spy_60"] = aligned_returns["asset"].rolling(60, min_periods=20).corr(aligned_returns["spy"])
+        out["corr_spy_60"] = (
+            aligned_returns["asset"].rolling(60, min_periods=20).corr(aligned_returns["spy"])
+        )
     vix_close = _context_series(vix_prices, frame.index, lag_one_session=nse_asset)
     if vix_close is not None and (vix_close.dropna() > 0).any():
         log_vix = np.log(vix_close.where(vix_close > 0))
@@ -195,7 +206,11 @@ def assemble_features(
     with stage_events(events, "features", metadata={"assets": assets}):
         for ticker in assets:
             features = engineer_features(
-                prices[ticker], ticker, benchmark_prices=benchmark_data, vix_prices=vix_data, config=config
+                prices[ticker],
+                ticker,
+                benchmark_prices=benchmark_data,
+                vix_prices=vix_data,
+                config=config,
             )
             result[ticker] = features
             if events is not None and events.bus.subscriber_count:
@@ -206,9 +221,15 @@ def assemble_features(
                         "ticker": ticker,
                         "rows": len(features),
                         "feature_count": len(features.columns) - 2,
-                        "feature_names": [c for c in features.columns if not c.startswith("target_")],
+                        "feature_names": [
+                            c for c in features.columns if not c.startswith("target_")
+                        ],
                         "latest_date": features.index.max().isoformat() if len(features) else None,
-                        "latest_values": usable.iloc[-1].drop(labels=["target_return", "target_class"], errors="ignore").to_dict() if len(usable) else {},
+                        "latest_values": usable.iloc[-1]
+                        .drop(labels=["target_return", "target_class"], errors="ignore")
+                        .to_dict()
+                        if len(usable)
+                        else {},
                     },
                     stage="features",
                     critical=True,

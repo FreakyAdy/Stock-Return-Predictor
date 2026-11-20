@@ -1,8 +1,11 @@
-"""Validated event envelope and event-name contract. Concept: docs/learn/13_visualization.md#event-schema"""
+"""Validated event envelope and event-name contract.
+
+Concept: docs/learn/13_visualization.md#versioned-event-schema
+"""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -69,7 +72,7 @@ class EventEnvelope(BaseModel):
 
     schema_version: int = Field(default=CURRENT_SCHEMA_VERSION, ge=1)
     type: EventType
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     run_id: str = Field(min_length=1)
     stage: str = Field(default="pipeline", min_length=1)
     payload: dict[str, Any] = Field(default_factory=dict)
@@ -79,8 +82,8 @@ class EventEnvelope(BaseModel):
     @classmethod
     def normalize_timestamp(cls, value: datetime) -> datetime:
         if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 def parse_event(raw: dict[str, Any]) -> EventEnvelope | None:

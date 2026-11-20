@@ -1,4 +1,7 @@
-"""Bounded asynchronous event dispatcher with lossless critical delivery. Concept: docs/learn/13_visualization.md#event-bus"""
+"""Bounded asynchronous event dispatcher with lossless critical delivery.
+
+Concept: docs/learn/13_visualization.md#bounded-event-bus-and-drop-policy
+"""
 
 from __future__ import annotations
 
@@ -46,12 +49,16 @@ class EventBus:
         with self._callbacks_lock:
             self._callbacks = (*self._callbacks, handler)
             if self._worker is None:
-                self._worker = threading.Thread(target=self._dispatch, name="srp-event-bus", daemon=True)
+                self._worker = threading.Thread(
+                    target=self._dispatch, name="srp-event-bus", daemon=True
+                )
                 self._worker.start()
 
         def unsubscribe() -> None:
             with self._callbacks_lock:
-                self._callbacks = tuple(callback for callback in self._callbacks if callback is not handler)
+                self._callbacks = tuple(
+                    callback for callback in self._callbacks if callback is not handler
+                )
 
         return unsubscribe
 

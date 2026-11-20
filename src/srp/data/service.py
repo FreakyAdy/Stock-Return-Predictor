@@ -28,7 +28,9 @@ def load_prices(
     cache = ParquetCache(cache_dir)
     frames: dict[str, pd.DataFrame] = {}
     missing: list[str] = []
-    with stage_events(events, "data", metadata={"tickers": tickers, "start": str(start), "end": str(end)}):
+    with stage_events(
+        events, "data", metadata={"tickers": tickers, "start": str(start), "end": str(end)}
+    ):
         for ticker in tickers:
             cached = cache.load(ticker, start, end, refresh=refresh)
             if cached is None:
@@ -36,7 +38,9 @@ def load_prices(
             else:
                 frames[ticker] = cached
         if missing:
-            downloaded = download_prices(missing, start, end, retries=retries, backoff_seconds=backoff_seconds)
+            downloaded = download_prices(
+                missing, start, end, retries=retries, backoff_seconds=backoff_seconds
+            )
             for ticker, frame in downloaded.items():
                 cache.save(ticker, frame, start, end)
                 frames[ticker] = frame

@@ -1,4 +1,4 @@
-"""Universe configuration helpers. Concept: docs/learn/02_data_layer.md#universe"""
+"""Universe configuration helpers. Concept: docs/learn/02_data_layer.md#survivorship-bias"""
 
 from __future__ import annotations
 
