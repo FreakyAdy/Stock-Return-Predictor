@@ -22,3 +22,9 @@
 - Walk-forward folds now support expanding and rolling histories, per-refit test blocks, a purge gap, OOS prediction metrics, fold events, and an RF grid search confined to inner chronological splits.
 - LSTM scaling is fitted only on the supplied training window; training uses chronological validation, gradient clipping, a plateau scheduler, early stopping, deterministic seeds, CPU/GPU selection, and regression/classification losses.
 - Early tests exposed too-small config-valid train windows and a mistaken hand-computed RMSE expectation; fixtures now use valid chronology and the RMSE/R² assertions match the executed formula. Ruff and mypy both pass; 34 tests pass after this phase.
+
+## Phase 5 — backtesting
+- Added sign, threshold, probability-scaled, long-only, and volatility-targeted positions; close-to-close and next-open accounting; turnover commissions/slippage, short borrow, financing, evented daily ledgers, trade logs, and equal-weight portfolio aggregation.
+- Implemented the requested return, risk, drawdown, exposure, turnover, tail, VaR/CVaR, beta, and alpha metrics with hand-computed checks and a known-answer timing test.
+- The first kurtosis assertion expected the biased moment estimate (-1.2) while pandas reports the unbiased Fisher excess estimate (-6.0) for four symmetric observations; the test now checks the implementation's sample statistic.
+- The Campbell-Thompson benchmark expands using only realized labels before each prediction date, including daily updates inside a test block; tests assert chronology and exact benchmark alignment.

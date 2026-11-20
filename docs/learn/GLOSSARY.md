@@ -1,20 +1,57 @@
 # Glossary
 
-- **Adjusted close:** Closing price adjusted for splits and cash distributions, as provided by the data vendor.
-- **Backtest:** Historical simulation of a strategy using information available at each historical decision time.
-- **Cache:** Local copy of downloaded data that avoids repeat requests and supports reproducibility.
+- **Adjusted close:** Closing price adjusted for splits and distributions, as provided by the vendor.
+- **Adjusted OHLC:** Open, high, low, and close values rescaled by the vendor for corporate actions.
+- **Alpha:** Mean strategy return not explained by its fitted beta to a benchmark.
+- **Annualized return:** Daily mean return scaled by the selected trading-days-per-year convention.
+- **Annualized volatility:** Daily return standard deviation scaled to a one-year horizon.
+- **Backtest:** Historical simulation of a strategy using information available at each decision time.
+- **Benchmark:** Reference return series used to compare portfolio risk and performance.
+- **Beta:** Covariance of strategy and benchmark returns divided by benchmark return variance.
+- **Binomial test:** Test of whether the number of successes differs from a specified probability.
+- **CAGR:** Compound annual growth rate implied by ending wealth over a period.
+- **Cache:** Local copy of downloaded data that avoids repeat requests and supports provenance.
+- **Calmar ratio:** CAGR divided by the absolute maximum drawdown.
+- **Classification target:** Label representing the sign or class of a future return.
+- **Commission:** Trading fee applied to the notional position change.
 - **Configuration:** Validated settings that define a run without editing source code.
+- **CVaR:** Average loss among returns at or below a selected Value-at-Risk cutoff.
+- **Drawdown:** Percentage decline in equity from its prior running high.
+- **Efficient-market hypothesis:** View that available information is reflected quickly in prices.
 - **Embargo:** Deliberate gap between training labels and a validation period.
+- **Equity curve:** Cumulative portfolio wealth after sequential returns.
+- **Event bus:** Bounded in-process queue that dispatches timestamped pipeline observations.
+- **Event envelope:** Versioned event record carrying type, timestamp, run, stage, and payload.
 - **Feature:** Input variable known at the time a prediction is made.
-- **Event bus:** Bounded in-process queue that dispatches timestamped pipeline observations to subscribers.
-- **Forward test:** Live recording of predictions before their outcomes become known.
-- **Leakage:** Use of information unavailable at the prediction time during training or evaluation.
-- **Log return:** Natural logarithm of the ratio of two consecutive prices.
-- **Monte Carlo:** Repeated random resampling or simulation used to study uncertainty.
+- **Forward test:** Live record of predictions written before their outcomes become known.
+- **Gross return:** Portfolio return before transaction, borrow, and financing costs.
+- **Hit rate:** Fraction of observations with positive strategy returns.
+- **IC:** Rank correlation between forecasts and realized returns.
+- **JSON Lines:** Text format with one JSON object per line, suited to append-only event logs.
+- **Leakage:** Use of information unavailable at prediction time during training or evaluation.
+- **Log return:** Natural logarithm of the ratio of consecutive prices.
+- **LSTM:** Long short-term memory recurrent neural network for sequential inputs.
+- **MACD:** Moving average convergence divergence indicator comparing fast and slow averages.
+- **Maximum drawdown:** Largest observed peak-to-trough percentage decline in equity.
+- **Monte Carlo:** Repeated resampling or simulation used to study uncertainty.
+- **Net return:** Portfolio return after modeled costs.
+- **OHLCV:** Daily open, high, low, close, and traded volume fields.
 - **Out-of-sample:** Observations not used to fit or select the model producing their predictions.
 - **Parquet:** Columnar file format used for typed analytical data.
-- **JSON Lines:** Text format with one self-contained JSON object per line, suited to append-only event logs.
+- **Position:** Signed fraction of portfolio capital held long or short.
+- **Profit factor:** Sum of positive returns divided by the absolute sum of negative returns.
+- **Raw price:** Historical quoted price without retrospective corporate-action adjustment.
+- **Return:** Fractional or logarithmic change in an asset or portfolio value.
+- **Sharpe ratio:** Annualized excess return divided by return volatility.
+- **Signal:** Model output converted into directional or sized exposure.
+- **Slippage:** Difference between a reference price and assumed execution price.
+- **Sortino ratio:** Annualized excess return divided by downside deviation.
+- **Survivorship bias:** Distortion from including only assets that survive or remain listed today.
+- **Tail ratio:** Absolute upper return quantile divided by absolute lower return quantile.
 - **Target:** Quantity a model is trained to predict.
+- **Transaction cost:** Trading expense applied to position changes, including commission and slippage.
+- **Turnover:** Absolute position change, summed over dates.
+- **VaR:** Loss cutoff at a chosen return quantile, such as the fifth percentile.
+- **Volatility targeting:** Position scaling based on trailing volatility to approach a risk target.
 - **Walk-forward validation:** Chronological evaluation that trains on the past and tests on later observations.
-- **Survivorship bias:** Historical evaluation distortion caused by including only assets that survive or remain listed today.
 - **yfinance:** Open-source Python client for retrieving market data exposed by Yahoo Finance.

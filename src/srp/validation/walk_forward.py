@@ -134,7 +134,6 @@ def walk_forward_predict(
         test_x = x.iloc[test_positions]
         train_y = y.iloc[train_positions]
         test_y = y.iloc[test_positions]
-        train_returns = realized_returns.iloc[train_positions]
         test_returns = realized_returns.iloc[test_positions]
         fold_metadata = {
             "ticker": ticker,
@@ -178,7 +177,10 @@ def walk_forward_predict(
             prediction = np.asarray(model.predict(test_x, context), dtype=float)
             probability_up = np.full(len(test_x), np.nan)
             hard_prediction = np.sign(prediction)
-        benchmark = np.full(len(test_x), float(train_returns.mean()))
+        benchmark = np.array(
+            [float(realized_returns.iloc[: int(position)].mean()) for position in test_positions],
+            dtype=float,
+        )
         prediction_frame = pd.DataFrame(
             {
                 "ticker": ticker,

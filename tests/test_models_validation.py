@@ -135,6 +135,8 @@ def test_walk_forward_predictions_are_oos_and_emit_same_values() -> None:
     assert len(plain.predictions) == 140 - 100 - 2
     assert plain.model_fits == len(plain.fold_metrics)
     assert plain.predictions["fold"].nunique() == plain.model_fits
+    assert plain.predictions["benchmark_mean"].iloc[0] == pytest.approx(returns.iloc[:102].mean())
+    assert plain.predictions["benchmark_mean"].iloc[1] == pytest.approx(returns.iloc[:103].mean())
 
 
 def test_classification_walk_forward_and_inner_tuning() -> None:
