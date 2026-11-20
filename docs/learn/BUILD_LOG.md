@@ -28,3 +28,8 @@
 - Implemented the requested return, risk, drawdown, exposure, turnover, tail, VaR/CVaR, beta, and alpha metrics with hand-computed checks and a known-answer timing test.
 - The first kurtosis assertion expected the biased moment estimate (-1.2) while pandas reports the unbiased Fisher excess estimate (-6.0) for four symmetric observations; the test now checks the implementation's sample statistic.
 - The Campbell-Thompson benchmark expands using only realized labels before each prediction date, including daily updates inside a test block; tests assert chronology and exact benchmark alignment.
+
+## Phase 6 — Monte Carlo and inference
+- Added corrected Politis–White/Patton block-length selection, paired stationary and circular block bootstrap distributions, percentile intervals, and a bounded 1,000-path wealth fan reservoir.
+- Added skew/kurtosis-adjusted probabilistic and deflated Sharpe estimates, minimum track record length, a cost-aware circular-shift null, and sensitivity grids that require separate walk-forward forecasts for every refit frequency.
+- Metric distributions keep every requested resample; fan-chart percentiles use a reproducible reservoir so memory does not grow with the full 10,000 path count. Added deterministic fixtures for pairing, seeding, trial deflation, null shifts, and sensitivity costs.

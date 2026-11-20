@@ -80,6 +80,9 @@ def test_random_forest_regression_classification_importance_and_roundtrip(tmp_pa
 
 
 def test_lstm_path_runs_with_train_only_transform_and_sequences() -> None:
+    import pytest
+
+    pytest.importorskip("torch", reason="install the lstm extra to exercise the LSTM model")
     x, y_class, _ = _dataset(80)
     config = ModelConfig(
         name="lstm",
