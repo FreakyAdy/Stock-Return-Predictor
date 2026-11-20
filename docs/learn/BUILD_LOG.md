@@ -10,3 +10,9 @@
 - Added yfinance 1.8.0 downloads with explicit adjusted-price and MultiIndex handling, retry/backoff, cache-first loading, parquet plus digest metadata, universe files, and NYSE/NSE session validation.
 - A cache round-trip initially differed because parquet restores the named date index without its in-memory frequency annotation; cache writes now standardize the index name and the test compares the persisted values rather than transient frequency metadata.
 - All 11 current tests pass. A live AAPL request for 2025-01-02 through 2025-01-10 returned 5 bars (through 2025-01-08), confirming the adjusted close pipeline works against Yahoo data.
+
+## Phase 3 — feature engineering and observer foundation
+- Added backward-looking return, trend, volatility/range, momentum/oscillator, volume, market-context, and calendar features with next-session log-return and sign targets; market context is delayed for NSE symbols.
+- Added a future-perturbation test across all 7 feature families plus a name-based target-leakage sanity guard; all 12 feature/event tests pass.
+- Added versioned Pydantic event envelopes, a bounded background dispatcher, recorder, replay, and real data/feature stage events. Critical boundaries block under backpressure; progress and resource events can be dropped.
+- The first 5% observer-overhead check measured 26.2% because feature summaries were built even without a listener. Moving summary construction behind the subscriber check brought the benchmark back under the 5% budget while keeping outputs identical.
