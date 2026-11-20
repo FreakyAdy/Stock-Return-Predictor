@@ -11,3 +11,11 @@ htmlcov/
 runs/*
 !runs/.gitkeep
 *.parquet
+data/cache/
+web/node_modules/
+web/dist/
+web/.vite/
+web/tsconfig.tsbuildinfo
+web/playwright-report/
+web/test-results/
+web/coverage/

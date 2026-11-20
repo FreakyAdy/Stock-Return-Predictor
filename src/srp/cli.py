@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Annotated
 
@@ -11,6 +12,7 @@ import typer
 from srp.config import AppConfig, load_config
 from srp.events.replay import replay_events
 from srp.events.schema import EventEnvelope
+from srp.events.typescript import check_typescript
 from srp.pipeline import execute_research
 from srp.reporting.session import create_run_session
 
@@ -71,12 +73,32 @@ def run_all(
     ] = False,
     skip_statistics: Annotated[bool, typer.Option("--skip-statistics")] = False,
 ) -> None:
-    """Run the full configured experiment; `--live` is wired to the local event server."""
-    if live:
-        raise typer.BadParameter(
-            "the Live Lab server is not available until the live phase is complete"
-        )
-    _execute(_config(config_path, output_dir), run_statistics=not skip_statistics)
+    """Run the full configured experiment and optionally show it in the Live Lab."""
+    config = _config(config_path, output_dir)
+    if not live:
+        _execute(config, run_statistics=not skip_statistics)
+        return
+    import uvicorn
+
+    from srp.live.server import create_live_app
+
+    live_app = create_live_app(config.output_dir, web_dist=Path("web/dist"))
+    server = uvicorn.Server(
+        uvicorn.Config(live_app, host="127.0.0.1", port=8765, log_level="warning")
+    )
+    server_thread = threading.Thread(target=server.run, name="srp-live-api", daemon=True)
+    server_thread.start()
+    typer.echo("Live Lab: http://127.0.0.1:8765")
+    session = create_run_session(config.output_dir, hub=live_app.state.hub)
+    output = None
+    try:
+        output = execute_research(config, session, run_statistics=not skip_statistics)
+        typer.echo(json.dumps(output.summary, indent=2, default=str))
+        typer.echo(f"Report: {output.run_dir / 'report' / 'report.md'}")
+    finally:
+        session.close({"run_id": session.run_id, "summary": output.summary if output else None})
+        server.should_exit = True
+        server_thread.join(timeout=10)
 
 
 @app.command("replay")
@@ -91,6 +113,43 @@ def replay(
 
     count = replay_events(event_file, display, speed=speed)
     typer.echo(f"Replayed {count} compatible events from {event_file}")
+
+
+@app.command("live")
+def live(
+    host: Annotated[str, typer.Option(help="The local API binds to loopback only.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8765,
+    run_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("runs"),
+    web_dist: Annotated[Path, typer.Option("--web-dist")] = Path("web/dist"),
+) -> None:
+    """Serve the local-only Live Lab dashboard and saved run artifacts."""
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise typer.BadParameter("Live Lab must bind to a loopback address")
+    import uvicorn
+
+    from srp.live.server import create_live_app
+
+    uvicorn.run(create_live_app(run_dir, web_dist=web_dist), host=host, port=port, log_level="info")
+
+
+@app.command("types")
+def types(
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail when generated TypeScript types are stale.")
+    ] = False,
+) -> None:
+    """Generate or verify the frontend event contract from the Pydantic schema."""
+    destination = Path("web/src/types/events.ts")
+    if check:
+        if not check_typescript(destination):
+            raise typer.Exit(code=1)
+        typer.echo(f"Generated TypeScript event types are current: {destination}")
+        return
+    from srp.events.typescript import typescript_source
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(typescript_source(), encoding="utf-8")
+    typer.echo(f"Generated TypeScript event types: {destination}")
 
 
 if __name__ == "__main__":

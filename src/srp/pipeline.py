@@ -6,6 +6,7 @@ Concept: docs/learn/11_engineering_practices.md#one-pipeline-many-interfaces
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +43,10 @@ class ResearchOutput:
     portfolio: BacktestResult
     ticker_results: dict[str, BacktestResult]
     predictions: dict[str, pd.DataFrame]
+
+
+class RunCancelled(RuntimeError):
+    """Raised after the current model batch/fold is safely exited on request."""
 
 
 def _save_frame(frame: pd.DataFrame, destination: Path) -> None:
@@ -94,10 +99,22 @@ def _write_validation_artifacts(
         validation_rows.append({"ticker": ticker, **ticker_metrics[ticker]})
         fold_rows.extend(walks[ticker].fold_metrics)
         importance_rows.append(
-            walks[ticker].feature_importance.rename(ticker).rename_axis("feature").reset_index()
+            pd.DataFrame(
+                {
+                    "ticker": ticker,
+                    "feature": walks[ticker].feature_importance.index,
+                    "importance": walks[ticker].feature_importance.to_numpy(),
+                }
+            )
         )
         permutation_rows.append(
-            walks[ticker].permutation_importance.rename(ticker).rename_axis("feature").reset_index()
+            pd.DataFrame(
+                {
+                    "ticker": ticker,
+                    "feature": walks[ticker].permutation_importance.index,
+                    "importance": walks[ticker].permutation_importance.to_numpy(),
+                }
+            )
         )
         feature_frame = features[ticker].copy()
         feature_frame.index.name = "date"
@@ -105,6 +122,9 @@ def _write_validation_artifacts(
             feature_frame, session.run_dir / "features" / f"{ticker.replace('^', '')}.parquet"
         )
         raw = frames[ticker]
+        price_frame = raw.copy()
+        price_frame.index.name = "date"
+        _save_frame(price_frame, session.run_dir / "prices" / f"{ticker.replace('^', '')}.parquet")
         session.write_json(
             f"data/{ticker.replace('^', '')}.json",
             {
@@ -128,6 +148,100 @@ def _write_validation_artifacts(
     return pd.DataFrame(validation_rows)
 
 
+def _write_model_race(
+    session: RunSession,
+    config: AppConfig,
+    features: pd.DataFrame,
+    predictions: pd.DataFrame,
+    primary_backtest: BacktestResult,
+    benchmark_prices: pd.DataFrame,
+    events: Any,
+) -> tuple[int, list[str]]:
+    """Compare available forecasters on identical expanding walk-forward dates."""
+    target_name = "target_class" if config.model.task == "classification" else "target_return"
+    x, y = split_features_target(features, target=target_name)
+    realized = features.loc[x.index, "target_return"].astype(float)
+    candidates = [
+        "zero",
+        "mean",
+        "momentum",
+        "ridge" if config.model.task == "regression" else "logistic",
+        "random_forest",
+        "lightgbm",
+        "lstm",
+    ]
+    available: list[str] = []
+    unavailable: list[str] = []
+    for name in dict.fromkeys([config.model.name, *candidates]):
+        if name in {"lstm"} and importlib.util.find_spec("torch") is None:
+            unavailable.append("lstm: optional torch dependency is not installed")
+            continue
+        if name == "lightgbm" and importlib.util.find_spec("lightgbm") is None:
+            unavailable.append("lightgbm: optional lightgbm dependency is not installed")
+            continue
+        if name == "ridge" and config.model.task != "regression":
+            continue
+        if name == "logistic" and config.model.task != "classification":
+            continue
+        available.append(name)
+
+    records: list[pd.DataFrame] = []
+    summaries: list[dict[str, Any]] = []
+    for model_name in available:
+        if session.cancel_event.is_set():
+            raise InterruptedError("run cancellation requested between model-race contestants")
+        if model_name == config.model.name:
+            model_predictions = predictions.loc[:, :].copy()
+            backtest = primary_backtest
+        else:
+            settings = config.model.model_copy(update={"name": model_name})
+            walk = walk_forward_predict(
+                x,
+                y,
+                realized,
+                settings,
+                config.validation.model_copy(update={"tune": False}),
+                ticker=f"{config.data.benchmark}:{model_name}",
+                events=events,
+                cancel_event=session.cancel_event,
+            )
+            model_predictions = walk.predictions
+            simple_returns = _forward_simple_return(
+                benchmark_prices, config.backtest.timing
+            ).reindex(model_predictions.index)
+            simple_returns = simple_returns.fillna(np.expm1(model_predictions["actual_return"]))
+            probabilities = (
+                model_predictions["probability_up"]
+                if config.model.task == "classification"
+                else None
+            )
+            backtest = run_backtest(
+                model_predictions["prediction"],
+                simple_returns,
+                config.backtest,
+                probabilities_up=probabilities,
+                daily_volatility=features.loc[model_predictions.index, "vol_20"],
+                benchmark_returns=simple_returns,
+                next_open_returns=simple_returns if config.backtest.timing == "next_open" else None,
+                ticker=f"race:{model_name}",
+            )
+        daily = backtest.daily.copy()
+        daily["date"] = daily.index
+        daily["model"] = model_name
+        daily["sharpe"] = backtest.metrics.get("sharpe")
+        daily["cagr"] = backtest.metrics.get("cagr")
+        daily["max_drawdown"] = backtest.metrics.get("max_drawdown")
+        records.append(daily.reset_index(drop=True))
+        summaries.append({"model": model_name, **backtest.metrics})
+    race = pd.concat(records, ignore_index=True) if records else pd.DataFrame()
+    race.to_csv(session.run_dir / "model_race.csv", index=False)
+    session.write_json("model_race_metrics.json", summaries)
+    session.write_json(
+        "model_race_unavailable.json", {"skipped": unavailable, "available": available}
+    )
+    return len(available), unavailable
+
+
 def execute_research(
     config: AppConfig,
     session: RunSession,
@@ -142,6 +256,8 @@ def execute_research(
     """
     emitter = session.emitter
     try:
+        if session.cancel_event.is_set():
+            raise InterruptedError("run cancellation requested before pipeline start")
         write_run_manifest(session, config)
         session.emitter.emit(
             "run_started",
@@ -163,6 +279,8 @@ def execute_research(
                 backoff_seconds=config.data.retry_backoff_seconds,
                 events=emitter,
             )
+        if session.cancel_event.is_set():
+            raise InterruptedError("run cancellation requested after data loading")
         absent = set(config.data.tickers).difference(prices)
         if absent:
             raise ValueError(f"price input is missing configured tickers: {sorted(absent)}")
@@ -202,6 +320,8 @@ def execute_research(
         ticker_forecast_metrics: dict[str, dict[str, float | int | None]] = {}
         ticker_backtests: dict[str, BacktestResult] = {}
         for ticker, feature_frame in feature_frames.items():
+            if session.cancel_event.is_set():
+                raise InterruptedError("run cancellation requested between ticker forecasts")
             target_column = (
                 "target_class" if config.model.task == "classification" else "target_return"
             )
@@ -220,6 +340,7 @@ def execute_research(
                     config.validation,
                     ticker=ticker,
                     events=emitter,
+                    cancel_event=session.cancel_event,
                 )
             walks[ticker] = walk
             prediction = walk.predictions
@@ -272,6 +393,19 @@ def execute_research(
             config,
             frames,
         )
+        race_count = 0
+        race_unavailable: list[str] = []
+        if run_statistics:
+            with stage_events(emitter, "model_race", metadata={"ticker": config.data.benchmark}):
+                race_count, race_unavailable = _write_model_race(
+                    session,
+                    config,
+                    feature_frames[config.data.benchmark],
+                    prediction_frames[config.data.benchmark],
+                    ticker_backtests[config.data.benchmark],
+                    frames[config.data.benchmark],
+                    emitter,
+                )
         portfolio = equal_weight_portfolio(ticker_backtests)
         _save_frame(portfolio.daily, session.run_dir / "portfolio_daily.parquet")
         portfolio.trade_log.to_csv(session.run_dir / "portfolio_trades.csv", index=False)
@@ -293,6 +427,7 @@ def execute_research(
                     seed=config.monte_carlo.seed,
                     block_length=config.monte_carlo.block_length,
                     events=emitter,
+                    cancel_event=session.cancel_event,
                 )
             mc_intervals = confidence_intervals(bootstrap_result)
             mc_dir = session.run_dir / "monte_carlo"
@@ -303,7 +438,7 @@ def execute_research(
             _save_frame(bootstrap_result.fan_chart, mc_dir / "wealth_fan.parquet")
             mc_intervals.to_csv(mc_dir / "confidence_intervals.csv")
             session.write_json("monte_carlo/block_lengths.json", bootstrap_result.block_lengths)
-            trial_count = sum(walk.configurations_tried for walk in walks.values())
+            trial_count = sum(walk.configurations_tried for walk in walks.values()) + race_count
             try:
                 significance = deflated_sharpe(
                     portfolio.daily["net_return"],
@@ -329,6 +464,7 @@ def execute_research(
                     resamples=config.monte_carlo.permutation_resamples,
                     seed=config.monte_carlo.seed,
                     events=emitter,
+                    cancel_event=session.cancel_event,
                 )
                 permutation_summary[ticker] = {
                     "observed_sharpe": permuted.observed_sharpe,
@@ -357,6 +493,7 @@ def execute_research(
                     validation,
                     ticker=benchmark_ticker,
                     events=emitter,
+                    cancel_event=session.cancel_event,
                 )
                 refit_predictions[frequency] = candidate.predictions["prediction"]
             benchmark_prediction = prediction_frames[benchmark_ticker]
@@ -374,6 +511,7 @@ def execute_research(
                 costs_bps=config.monte_carlo.sensitivity_costs_bps,
                 thresholds=config.monte_carlo.sensitivity_thresholds,
                 events=emitter,
+                cancel_event=session.cancel_event,
             )
             sensitivity_result.to_csv(
                 session.run_dir / "monte_carlo" / "sensitivity.csv", index=False
@@ -394,6 +532,9 @@ def execute_research(
                 ticker: _data_fingerprint(frame) for ticker, frame in frames.items()
             },
             "statistics_completed": run_statistics,
+            "model_race_models": race_count,
+            "model_race_unavailable": race_unavailable,
+            "bootstrap_paths": config.monte_carlo.n_resamples if run_statistics else 0,
             "portfolio_metrics": portfolio.metrics,
             "sharpe_inference": significance,
             "permutation_tests": permutation_summary,
@@ -431,6 +572,19 @@ def execute_research(
             ticker_backtests,
             prediction_frames,
         )
+    except InterruptedError as exc:
+        if not session.cancel_event.is_set():
+            raise
+        session.write_json(
+            "cancelled.json",
+            {"reason": str(exc), "cancelled_at": datetime.now(UTC).isoformat()},
+        )
+        emitter.emit(
+            "run_finished",
+            {"status": "cancelled", "reason": str(exc), "run_id": session.run_id},
+            stage="run",
+        )
+        raise RunCancelled(str(exc)) from exc
     except Exception as exc:
         session.write_json(
             "failure.json",

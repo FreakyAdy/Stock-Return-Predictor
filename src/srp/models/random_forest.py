@@ -5,6 +5,8 @@ Concept: docs/learn/05_models.md#random-forest
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -28,6 +30,7 @@ class RandomForestModel(BaseModel):
         random_state: int = 42,
         events: EventEmitter | None = None,
         ticker: str = "",
+        cancel_event: threading.Event | None = None,
     ) -> None:
         super().__init__(task)
         if n_estimators < 10 or min_samples_leaf < 1:
@@ -39,6 +42,7 @@ class RandomForestModel(BaseModel):
         self.random_state = random_state
         self.events = events
         self.ticker = ticker
+        self.cancel_event = cancel_event
         self.imputer = SimpleImputer(strategy="median", keep_empty_features=True)
         self.estimator: RandomForestRegressor | RandomForestClassifier | None = None
 
@@ -61,6 +65,8 @@ class RandomForestModel(BaseModel):
         self.estimator = estimator
         batch_size = min(25, self.n_estimators)
         for tree_count in range(batch_size, self.n_estimators + batch_size, batch_size):
+            if self.cancel_event is not None and self.cancel_event.is_set():
+                raise InterruptedError("run cancellation requested between tree batches")
             target_count = min(tree_count, self.n_estimators)
             estimator.set_params(n_estimators=target_count)
             estimator.fit(values, labels)

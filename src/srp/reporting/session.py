@@ -11,6 +11,7 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ import yaml
 from srp.config import AppConfig
 from srp.events.bus import EventBus, EventEmitter
 from srp.events.recorder import EventRecorder
+from srp.live.state import EventHub
 
 
 def _json_safe(value: Any) -> Any:
@@ -67,6 +69,8 @@ class RunSession:
     bus: EventBus
     emitter: EventEmitter
     recorder: EventRecorder
+    hub: EventHub
+    cancel_event: threading.Event
 
     def write_json(self, name: str, value: Any) -> Path:
         path = self.run_dir / name
@@ -82,12 +86,16 @@ class RunSession:
     def close(self, final_state: dict[str, Any] | None = None) -> None:
         """Drain and close recorder resources after the pipeline emits its terminal event."""
         self.bus.close()
+        snapshot = self.hub.snapshot(self.run_id)
         if final_state is not None:
-            self.recorder.write_snapshot(final_state, max(self.recorder.count, 1))
+            snapshot["summary"] = final_state.get("summary", final_state)
+        self.recorder.write_snapshot(snapshot, max(self.recorder.count, 1))
         self.recorder.close()
 
 
-def create_run_session(output_dir: str | Path, run_id: str | None = None) -> RunSession:
+def create_run_session(
+    output_dir: str | Path, run_id: str | None = None, *, hub: EventHub | None = None
+) -> RunSession:
     """Create a unique run directory and attach an append-only event recorder."""
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
@@ -98,8 +106,18 @@ def create_run_session(output_dir: str | Path, run_id: str | None = None) -> Run
     bus = EventBus(max_queue_size=10_000)
     recorder = EventRecorder(run_dir)
     recorder.attach(bus)
+    materialized_state = hub or EventHub()
+    bus.subscribe(materialized_state.publish)
     emitter = EventEmitter(bus, identifier)
-    return RunSession(identifier, run_dir, bus, emitter, recorder)
+    return RunSession(
+        identifier,
+        run_dir,
+        bus,
+        emitter,
+        recorder,
+        materialized_state,
+        threading.Event(),
+    )
 
 
 def write_run_manifest(session: RunSession, config: AppConfig) -> None:

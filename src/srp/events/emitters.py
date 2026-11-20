@@ -28,6 +28,15 @@ def stage_events(
     events.emit("stage_started", metadata or {}, stage=name, critical=True)
     try:
         yield
+    except InterruptedError:
+        elapsed = time.perf_counter() - started
+        events.emit(
+            "stage_finished",
+            {"elapsed_seconds": elapsed, "status": "cancelled"},
+            stage=name,
+            critical=True,
+        )
+        raise
     except Exception as exc:
         events.emit(
             "run_failed",

@@ -120,6 +120,9 @@ def test_full_statistics_pass_writes_bootstrap_null_and_sensitivity_outputs(tmp_
         assert (output.run_dir / "monte_carlo" / "wealth_fan.parquet").is_file()
         assert (output.run_dir / "monte_carlo" / "permutation_tests.json").is_file()
         assert (output.run_dir / "monte_carlo" / "sensitivity.csv").is_file()
+        assert (output.run_dir / "model_race.csv").is_file()
+        assert (output.run_dir / "model_race_metrics.json").is_file()
+        assert output.summary["model_race_models"] >= 4
         assert output.summary["sensitivity_cells"] == 4
         assert "Sharpe inference" in (output.run_dir / "report" / "report.md").read_text()
     finally:

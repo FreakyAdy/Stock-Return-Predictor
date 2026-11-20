@@ -5,6 +5,8 @@ Concept: docs/learn/10_significance.md#sensitivity-analysis
 
 from __future__ import annotations
 
+import threading
+
 import pandas as pd
 
 from srp.backtest.engine import run_backtest
@@ -21,6 +23,7 @@ def sensitivity_grid(
     costs_bps: list[float],
     thresholds: list[float],
     events: EventEmitter | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> pd.DataFrame:
     """Re-evaluate fixed OOS forecasts under trading-cost and signal choices.
 
@@ -45,6 +48,8 @@ def sensitivity_grid(
             raise ValueError(f"refit frequency {frequency} has fewer than four aligned forecasts")
         for cost in costs_bps:
             for threshold in thresholds:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise InterruptedError("run cancellation requested between sensitivity cells")
                 config = base_config.model_copy(
                     update={
                         "commission_bps": cost / 2,

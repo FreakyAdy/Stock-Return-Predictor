@@ -5,6 +5,7 @@ Concept: docs/learn/10_significance.md#circular-shift-null
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -38,6 +39,7 @@ def circular_shift_test(
     seed: int = 2026,
     annualization: int = 252,
     events: EventEmitter | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> PermutationResult:
     """Test alignment skill by shifting positions against the realized returns.
 
@@ -58,6 +60,8 @@ def circular_shift_test(
     shifts = rng.integers(1, p.size, size=resamples)
     null = np.empty(resamples, dtype=float)
     for i, shift in enumerate(shifts):
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("run cancellation requested during circular-shift test")
         shifted_positions = np.roll(p, int(shift))
         null[i] = _sharpe(_net_returns(shifted_positions, r, config), annualization)
         if events is not None and (i + 1) % max(1, resamples // 100) == 0:

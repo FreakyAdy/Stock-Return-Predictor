@@ -5,6 +5,7 @@ Concept: docs/learn/09_monte_carlo.md#dependence-aware-bootstrap
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from typing import Literal
 
@@ -125,6 +126,7 @@ def run_bootstrap(
     batch_size: int = 128,
     annualization: int = 252,
     events: EventEmitter | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> BootstrapResult:
     """Estimate uncertainty from paired circular and stationary return paths.
 
@@ -155,6 +157,8 @@ def run_bootstrap(
     fan_reservoir = np.empty((fan_capacity, n), dtype=np.float64)
     fan_seen = 0
     for batch_number, start in enumerate(range(0, resamples, batch_size), start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("run cancellation requested between bootstrap batches")
         size = min(batch_size, resamples - start)
         for method, block, target, paired in (
             ("stationary", stationary_block, stationary_metrics, paired_stationary),
@@ -182,19 +186,49 @@ def run_bootstrap(
                             fan_reservoir[replacement] = path
                     fan_seen += 1
         if events is not None:
+            accumulated_sharpes = pd.concat(stationary_metrics)["sharpe"].dropna()
+            finite_paths = fan_reservoir[: min(fan_seen, fan_capacity)]
+            fan_quantiles = np.quantile(finite_paths, [0.05, 0.50, 0.95], axis=0)
+            point_step = max(1, n // 100)
             events.emit(
                 "mc_progress",
                 {
                     "completed": min(start + size, resamples),
                     "total": resamples,
                     "batch": batch_number,
+                    "running_mean_sharpe": (
+                        float(accumulated_sharpes.mean()) if len(accumulated_sharpes) else None
+                    ),
+                    "lower_sharpe": (
+                        float(accumulated_sharpes.quantile(0.025))
+                        if len(accumulated_sharpes)
+                        else None
+                    ),
+                    "upper_sharpe": (
+                        float(accumulated_sharpes.quantile(0.975))
+                        if len(accumulated_sharpes)
+                        else None
+                    ),
                 },
                 stage="monte_carlo",
                 critical=False,
             )
             events.emit(
                 "mc_path_batch",
-                {"paths": size, "observations": n, "method": "stationary"},
+                {
+                    "paths": size,
+                    "observations": n,
+                    "method": "stationary",
+                    "fan_preview": [
+                        {
+                            "date": str(strategy_returns.index[index]),
+                            "p05": float(fan_quantiles[0, index]),
+                            "p50": float(fan_quantiles[1, index]),
+                            "p95": float(fan_quantiles[2, index]),
+                        }
+                        for index in range(0, n, point_step)
+                    ],
+                },
                 stage="monte_carlo",
                 critical=False,
             )

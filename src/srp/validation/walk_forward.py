@@ -5,6 +5,7 @@ Concept: docs/learn/06_walk_forward_validation.md#expanding-and-rolling-windows
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -107,6 +108,7 @@ def walk_forward_predict(
     *,
     ticker: str = "asset",
     events: EventEmitter | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> WalkForwardResult:
     """Fit on past rows and generate the sole allowed out-of-sample prediction series."""
     if not x.index.equals(y.index) or not x.index.equals(realized_returns.index):
@@ -128,6 +130,8 @@ def walk_forward_predict(
     permutation_values = pd.Series(dtype=float)
     tried = 1
     for fold in folds:
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("run cancellation requested at a walk-forward fold boundary")
         train_positions = fold.train_indices
         test_positions = fold.test_indices
         train_x = x.iloc[train_positions]
@@ -160,7 +164,7 @@ def walk_forward_predict(
             )
             model_settings = model_config.model_copy(update=tuned)
             tried = max(tried, candidate_count)
-        model = make_model(model_settings, events=events, ticker=ticker)
+        model = make_model(model_settings, events=events, ticker=ticker, cancel_event=cancel_event)
         model.fit(train_x, train_y)
         context_length = (
             model_config.lstm_window - 1

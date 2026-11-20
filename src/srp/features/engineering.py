@@ -205,7 +205,8 @@ def assemble_features(
     if not assets:
         raise ValueError("no predictive assets remain after removing the VIX context ticker")
     result: dict[str, pd.DataFrame] = {}
-    with stage_events(events, "features", metadata={"assets": assets}):
+    active_events = events if events is not None and events.bus.subscriber_count else None
+    with stage_events(active_events, "features", metadata={"assets": assets}):
         for ticker in assets:
             features = engineer_features(
                 prices[ticker],
@@ -216,9 +217,9 @@ def assemble_features(
                 target_timing=target_timing,
             )
             result[ticker] = features
-            if events is not None and events.bus.subscriber_count:
+            if active_events is not None:
                 usable = features.dropna(subset=["target_return"])
-                events.emit(
+                active_events.emit(
                     "feature_batch_computed",
                     {
                         "ticker": ticker,

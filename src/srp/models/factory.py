@@ -5,6 +5,8 @@ Concept: docs/learn/05_models.md#shared-model-interface
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 import pandas as pd
 
@@ -18,7 +20,11 @@ from srp.models.random_forest import RandomForestModel
 
 
 def make_model(
-    config: ModelConfig, *, events: EventEmitter | None = None, ticker: str = ""
+    config: ModelConfig,
+    *,
+    events: EventEmitter | None = None,
+    ticker: str = "",
+    cancel_event: threading.Event | None = None,
 ) -> BaseModel:
     """Construct a configured baseline, linear model, forest, GBM, or LSTM."""
     if config.name in {"zero", "mean", "momentum"}:
@@ -45,11 +51,12 @@ def make_model(
             random_state=config.random_seed,
             events=events,
             ticker=ticker,
+            cancel_event=cancel_event,
         )
     if config.name == "lightgbm":
         return LightGBMModel(config.task, random_state=config.random_seed)
     if config.name == "lstm":
-        return LSTMModel(config, events=events, ticker=ticker)
+        return LSTMModel(config, events=events, ticker=ticker, cancel_event=cancel_event)
     raise ValueError(f"unsupported model name: {config.name}")
 
 

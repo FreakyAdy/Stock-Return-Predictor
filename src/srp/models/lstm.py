@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import random
+import threading
 from typing import Any
 
 import numpy as np
@@ -54,6 +55,7 @@ class LSTMModel(BaseModel):
         *,
         events: EventEmitter | None = None,
         ticker: str = "",
+        cancel_event: threading.Event | None = None,
     ) -> None:
         super().__init__(config.task)
         if torch is None or nn is None:
@@ -63,6 +65,7 @@ class LSTMModel(BaseModel):
         self.config = config
         self.events = events
         self.ticker = ticker
+        self.cancel_event = cancel_event
         self.imputer = SimpleImputer(strategy="median", keep_empty_features=True)
         self.scaler = StandardScaler()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -141,6 +144,8 @@ class LSTMModel(BaseModel):
         best_epoch = 1
         batch_size = self.config.lstm_batch_size
         for epoch in range(1, self.config.lstm_epochs + 1):
+            if self.cancel_event is not None and self.cancel_event.is_set():
+                raise InterruptedError("run cancellation requested between LSTM epochs")
             self.network.train()
             epoch_losses: list[float] = []
             gradient_norms: list[float] = []
