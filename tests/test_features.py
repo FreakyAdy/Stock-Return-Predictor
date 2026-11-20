@@ -33,6 +33,13 @@ def test_targets_are_next_close_log_return_and_dead_zone() -> None:
     assert np.isnan(targets.loc[2, "target_return"])
 
 
+def test_next_open_target_matches_open_to_close_execution() -> None:
+    prices = pd.DataFrame({"Open": [99.0, 102.0, 103.0], "Close": [100.0, 110.0, 109.0]})
+    targets = build_targets(prices, timing="next_open")
+    assert targets.loc[0, "target_return"] == pytest.approx(np.log(110 / 102))
+    assert targets.loc[1, "target_return"] == pytest.approx(np.log(109 / 103))
+
+
 def test_feature_families_are_present_and_no_raw_close() -> None:
     prices = _prices()
     features = engineer_features(prices, "AAPL", benchmark_prices=prices, vix_prices=prices)

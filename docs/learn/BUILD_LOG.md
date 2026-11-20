@@ -33,3 +33,9 @@
 - Added corrected Politis–White/Patton block-length selection, paired stationary and circular block bootstrap distributions, percentile intervals, and a bounded 1,000-path wealth fan reservoir.
 - Added skew/kurtosis-adjusted probabilistic and deflated Sharpe estimates, minimum track record length, a cost-aware circular-shift null, and sensitivity grids that require separate walk-forward forecasts for every refit frequency.
 - Metric distributions keep every requested resample; fan-chart percentiles use a reproducible reservoir so memory does not grow with the full 10,000 path count. Added deterministic fixtures for pairing, seeding, trial deflation, null shifts, and sensitivity costs.
+
+## Phase 8 — reporting and CLI foundation
+- Added run-scoped artifact directories with resolved YAML, environment/Git provenance, per-symbol data fingerprints, atomic JSON writes, append-only events, and a final drained-dispatch snapshot.
+- Wired the single pipeline from cache-first data through OOS forecasts, cost-aware daily ledgers, paired portfolio results, optional Monte Carlo/sensitivity passes, figures, Markdown/HTML reports, and the CLI/replay commands.
+- Added an injected-bars integration test so the complete artifact contract can be checked without making a market-data request; `srp run-all --live` remains pending until the API/frontend phase is connected.
+- The end-to-end fixture exposed a duplicate ticker column and a target/timing mismatch; prediction artifacts now reuse their ticker field, classification folds use probability metrics, and next-open runs train on open-to-close targets. The full current suite has 51 passing tests and one expected skip when the optional PyTorch extra is absent.

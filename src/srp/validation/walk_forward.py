@@ -15,7 +15,7 @@ from srp.config import ModelConfig, ValidationConfig
 from srp.events.bus import EventEmitter
 from srp.models.base import permutation_importance
 from srp.models.factory import make_model
-from srp.validation.metrics import prediction_metrics
+from srp.validation.metrics import classification_metrics, prediction_metrics
 from srp.validation.tuning import tune_random_forest
 
 
@@ -195,12 +195,12 @@ def walk_forward_predict(
             index=test_x.index,
         )
         prediction_parts.append(prediction_frame)
-        fold_result = prediction_metrics(test_returns, prediction, benchmark)
+        fold_result = (
+            classification_metrics(test_y, probability_up)
+            if model_config.task == "classification"
+            else prediction_metrics(test_returns, prediction, benchmark)
+        )
         fold_result.update(fold_metadata)
-        if model_config.task == "classification":
-            fold_result["classification_accuracy"] = float(
-                np.mean(hard_prediction == test_y.to_numpy())
-            )
         fold_rows.append(fold_result)
         importance_parts.append(model.feature_importance())
         if fold.number == len(folds):

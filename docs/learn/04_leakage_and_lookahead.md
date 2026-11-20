@@ -3,8 +3,8 @@
 ### Target alignment
 **One-line definition:** A target is the future quantity the model is asked to predict.
 **Why it matters here:** A one-row shift mistake can make a model appear accurate because its label is already present in its input.
-**How it works:** For each date t, the regression label is `log(Close[t+1] / Close[t])`. Features at t use bars available through that same close. Classification stores a binary label (one for up, zero for nonpositive) and can mark tiny moves unlabeled with a dead-zone threshold.
-**Tiny example:** The live AAPL close-to-close return from 2025-01-02 to 2025-01-03 was -0.00201145; the target is attached to the first date.
+**How it works:** For each date t, the default regression label is `log(Close[t+1] / Close[t])`; next-open execution switches it to `log(Close[t+1] / Open[t+1])`. Features at t use bars available through that same close. Classification stores a binary label (one for up, zero for nonpositive) and can mark tiny moves unlabeled with a dead-zone threshold.
+**Tiny example:** The default live AAPL close-to-close return from 2025-01-02 to 2025-01-03 was -0.00201145; the target is attached to the first date. A next-open config instead labels that date with the following session's open-to-close move.
 **In our code:** `src/srp/features/targets.py::build_targets`
 **Common mistake:** Shifting features instead of the target and silently forecasting a return already observed.
 **Quick check:** Which date labels the return from close t to close t+1?

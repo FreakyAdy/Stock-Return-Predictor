@@ -117,6 +117,7 @@ def run_backtest(
     daily = pd.DataFrame(
         {
             "prediction": predictions.astype(float),
+            "realized_return": returns.astype(float),
             "position": positions,
             "turnover": costs["turnover"],
             "exposure": positions.abs(),
@@ -180,12 +181,16 @@ def equal_weight_portfolio(results: dict[str, BacktestResult]) -> BacktestResult
     exposure = pd.concat(
         {ticker: result.daily["exposure"] for ticker, result in results.items()}, axis=1
     )
+    positions = pd.concat(
+        {ticker: result.daily["position"] for ticker, result in results.items()}, axis=1
+    )
     portfolio_net = net.mean(axis=1, skipna=True)
     portfolio_gross = gross.mean(axis=1, skipna=True)
     portfolio_benchmark = benchmark.mean(axis=1, skipna=True)
     portfolio_cost = costs.mean(axis=1, skipna=True)
     portfolio_turnover = turnover.mean(axis=1, skipna=True)
     portfolio_exposure = exposure.mean(axis=1, skipna=True)
+    portfolio_position = positions.mean(axis=1, skipna=True)
     equity = (1 + portfolio_net).cumprod()
     benchmark_equity = (1 + portfolio_benchmark).cumprod()
     daily = pd.DataFrame(
@@ -195,6 +200,7 @@ def equal_weight_portfolio(results: dict[str, BacktestResult]) -> BacktestResult
             "cost_total": portfolio_cost,
             "turnover": portfolio_turnover,
             "exposure": portfolio_exposure,
+            "position": portfolio_position,
             "equity_curve": equity,
             "drawdown": equity / equity.cummax() - 1,
             "benchmark_return": portfolio_benchmark,

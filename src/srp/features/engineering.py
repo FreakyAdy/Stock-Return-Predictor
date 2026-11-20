@@ -58,6 +58,7 @@ def engineer_features(
     benchmark_prices: pd.DataFrame | None = None,
     vix_prices: pd.DataFrame | None = None,
     config: FeatureConfig | None = None,
+    target_timing: str = "close_to_close",
 ) -> pd.DataFrame:
     """Build backward-looking features and aligned targets for one ticker.
 
@@ -184,7 +185,7 @@ def engineer_features(
 
     if settings.warmup:
         out.iloc[: settings.warmup] = np.nan
-    targets = build_targets(frame, settings.dead_zone)
+    targets = build_targets(frame, settings.dead_zone, timing=target_timing)
     return pd.concat([out.replace([np.inf, -np.inf], np.nan), targets], axis=1)
 
 
@@ -194,6 +195,7 @@ def assemble_features(
     *,
     benchmark: str = "SPY",
     vix_ticker: str = "^VIX",
+    target_timing: str = "close_to_close",
     events: EventEmitter | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Build aligned feature/target frames for all non-context assets in a price map."""
@@ -211,6 +213,7 @@ def assemble_features(
                 benchmark_prices=benchmark_data,
                 vix_prices=vix_data,
                 config=config,
+                target_timing=target_timing,
             )
             result[ticker] = features
             if events is not None and events.bus.subscriber_count:

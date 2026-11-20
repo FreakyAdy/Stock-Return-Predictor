@@ -8,6 +8,39 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy.stats import binomtest, spearmanr
+from sklearn.metrics import log_loss, roc_auc_score
+
+
+def classification_metrics(
+    actual_labels: pd.Series | np.ndarray,
+    probabilities_up: pd.Series | np.ndarray,
+) -> dict[str, float | int | None]:
+    """Evaluate OOS up probabilities against binary future-return labels."""
+    actual = np.asarray(actual_labels, dtype=float).reshape(-1)
+    probability = np.asarray(probabilities_up, dtype=float).reshape(-1)
+    valid = np.isfinite(actual) & np.isfinite(probability)
+    actual = actual[valid].astype(int)
+    probability = np.clip(probability[valid], 1e-12, 1 - 1e-12)
+    if not len(actual) or not np.isin(actual, [0, 1]).all():
+        raise ValueError("classification metrics require finite binary labels")
+    prediction = (probability > 0.5).astype(int)
+    unique = np.unique(actual)
+    balanced: float | None = None
+    auc: float | None = None
+    if len(unique) == 2:
+        sensitivity = float(np.mean(prediction[actual == 1] == 1))
+        specificity = float(np.mean(prediction[actual == 0] == 0))
+        balanced = (sensitivity + specificity) / 2
+        auc = float(roc_auc_score(actual, probability))
+    return {
+        "n": int(len(actual)),
+        "classification_accuracy": float(np.mean(prediction == actual)),
+        "balanced_accuracy": balanced,
+        "brier_score": float(np.mean((probability - actual) ** 2)),
+        "log_loss": float(log_loss(actual, probability, labels=[0, 1])),
+        "roc_auc": auc,
+        "positive_rate": float(np.mean(actual)),
+    }
 
 
 def prediction_metrics(
@@ -23,7 +56,11 @@ def prediction_metrics(
     predicted = predicted[valid]
     if not len(actual):
         raise ValueError("prediction metrics require at least one finite observation")
-    correlation = spearmanr(predicted, actual).statistic if len(actual) > 1 else np.nan
+    correlation = (
+        spearmanr(predicted, actual).statistic
+        if len(actual) > 1 and np.unique(predicted).size > 1 and np.unique(actual).size > 1
+        else np.nan
+    )
     directional_hits = int(np.sum(np.sign(predicted) == np.sign(actual)))
     directional_accuracy = directional_hits / len(actual)
     directional_p = float(

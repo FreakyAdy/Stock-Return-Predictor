@@ -63,7 +63,7 @@ No.
 ### Execution timing
 **One-line definition:** Execution timing specifies which realized return interval the signal can earn.
 **Why it matters here:** A position shift in the wrong direction can grant a forecast profit before the forecast existed.
-**How it works:** The target at t already spans close t to close t+1, so the close-to-close engine multiplies that row by the position formed at t without another shift. Next-open mode requires open(t+1)-to-close(t+1) returns aligned to the same signal date.
+**How it works:** The target at t spans the interval chosen for execution: close t to close t+1, or open t+1 to close t+1. The engine multiplies that forward-aligned return by the position formed at t without another shift. Feature engineering selects the matching regression/classification target from the backtest timing setting.
 **Tiny example:** The timing test maps positions [+1,-1] to close-to-close returns [+10%,-10%] and earns [+10%,+10%] before costs.
 **In our code:** `src/srp/backtest/engine.py::run_backtest`
 **Common mistake:** Shifting an already forward-aligned target a second time.

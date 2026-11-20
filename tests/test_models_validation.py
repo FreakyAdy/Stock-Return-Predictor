@@ -8,7 +8,7 @@ from srp.config import ModelConfig, ValidationConfig
 from srp.events.bus import EventBus, EventEmitter
 from srp.models.base import BaseModel
 from srp.models.factory import make_model
-from srp.validation.metrics import prediction_metrics
+from srp.validation.metrics import classification_metrics, prediction_metrics
 from srp.validation.tuning import tune_random_forest
 from srp.validation.walk_forward import iter_walk_forward_folds, walk_forward_predict
 
@@ -150,7 +150,8 @@ def test_classification_walk_forward_and_inner_tuning() -> None:
     )
     result = walk_forward_predict(x, labels, returns, config, validation)
     assert result.predictions["probability_up"].between(0, 1).all()
-    assert all("directional_binomial_p" in row for row in result.fold_metrics)
+    assert all("classification_accuracy" in row for row in result.fold_metrics)
+    assert all("log_loss" in row for row in result.fold_metrics)
     tuning_x, tuning_y, _ = _dataset(80)
     best, candidates = tune_random_forest(
         tuning_x.iloc[:65], tuning_y.iloc[:65], task="classification", inner_splits=2, embargo=2
@@ -169,3 +170,11 @@ def test_prediction_metrics_against_hand_computed_values() -> None:
     assert result["rmse"] == pytest.approx(np.sqrt(0.75))
     assert result["zero_baseline_rmse"] == pytest.approx(1.0)
     assert result["r2_oos_ct"] == pytest.approx(0.25)
+
+
+def test_classification_metrics_use_probabilities_and_binary_labels() -> None:
+    result = classification_metrics([1, 0, 1, 0], [0.8, 0.3, 0.6, 0.7])
+    assert result["classification_accuracy"] == pytest.approx(0.75)
+    assert result["balanced_accuracy"] == pytest.approx(0.75)
+    assert result["brier_score"] == pytest.approx((0.2**2 + 0.3**2 + 0.4**2 + 0.7**2) / 4)
+    assert result["roc_auc"] == pytest.approx(0.75)
