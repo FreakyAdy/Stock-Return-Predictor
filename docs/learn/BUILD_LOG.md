@@ -34,6 +34,13 @@
 - Added skew/kurtosis-adjusted probabilistic and deflated Sharpe estimates, minimum track record length, a cost-aware circular-shift null, and sensitivity grids that require separate walk-forward forecasts for every refit frequency.
 - Metric distributions keep every requested resample; fan-chart percentiles use a reproducible reservoir so memory does not grow with the full 10,000 path count. Added deterministic fixtures for pairing, seeding, trial deflation, null shifts, and sensitivity costs.
 
+## Phase 7 — observable Live Lab and paper observer
+- Added the loopback-only FastAPI dashboard API, bounded event state hub, snapshot plus WebSocket/SSE deltas, sampled artifact reads, analysis endpoints, and append-only event replay.
+- Built the React/TypeScript Live Lab with 11 linked panels, run comparison, global date filtering, fold navigation, layout import/export, learning-note help, bounded UI event batching, LTTB downsampling, and on-demand chart bundles.
+- Added the paper-only daily market observer and prediction/outcome ledger. A fixture verifies one forecast per session, no duplicate writes, and resolution against the configured next-session label; there is no broker adapter.
+- Browser smoke testing caught unstable empty-array selectors that caused a React render loop. Stable defaults fixed it; Playwright then confirmed all 11 panels mount, and the frontend unit tests and production build pass.
+- The full Python suite now reports 57 passed and one skipped optional LSTM test; Ruff, mypy, generated event-type checks, config validation, and API tests pass. The 7-instrument default historical run is in progress before result claims are added.
+
 ## Phase 8 — reporting and CLI foundation
 - Added run-scoped artifact directories with resolved YAML, environment/Git provenance, per-symbol data fingerprints, atomic JSON writes, append-only events, and a final drained-dispatch snapshot.
 - Wired the single pipeline from cache-first data through OOS forecasts, cost-aware daily ledgers, paired portfolio results, optional Monte Carlo/sensitivity passes, figures, Markdown/HTML reports, and the CLI/replay commands.
