@@ -216,8 +216,12 @@ class LiveMarketObserver:
 
         status = market_status
         prediction_payload: dict[str, object] | None = None
-        if latest_date.date().isoformat() in dates:
-            status = "waiting_for_next_session" if status != "market_open" else status
+        if market_status == "market_open":
+            # Yahoo's latest daily OHLC row can be an unfinished intraday bar.
+            # Do not forecast from it; wait until the session has closed.
+            status = "market_open"
+        elif latest_date.date().isoformat() in dates:
+            status = "waiting_for_next_session"
         else:
             feature_columns = [column for column in features if not column.startswith("target_")]
             feature_values = features.loc[:, feature_columns].replace([np.inf, -np.inf], np.nan)

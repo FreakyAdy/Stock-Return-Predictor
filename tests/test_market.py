@@ -40,7 +40,9 @@ def _prices(periods: int) -> dict[str, pd.DataFrame]:
     return {"SPY": frame, "^VIX": vix}
 
 
-def test_paper_observer_records_once_then_appends_next_session_outcome(tmp_path) -> None:
+def test_paper_observer_waits_for_close_then_appends_next_session_outcome(
+    tmp_path, monkeypatch
+) -> None:
     config = AppConfig(
         data=DataConfig(
             tickers=["SPY", "^VIX"],
@@ -69,6 +71,12 @@ def test_paper_observer_records_once_then_appends_next_session_outcome(tmp_path)
         fetcher=lambda: available["prices"],
     )
     try:
+        monkeypatch.setattr(observer, "_market_status", lambda now: "market_open")
+        open_state = observer.poll_once()
+        assert open_state["status"] == "market_open"
+        assert not ledger.exists()
+
+        monkeypatch.setattr(observer, "_market_status", lambda now: "market_closed")
         first = observer.poll_once()
         assert first["status"] == "forecast_recorded"
         assert first["paper_only"] is True

@@ -85,7 +85,7 @@ No. It only reconstructs the displayed state.
 **Why it matters here:** A paper feed is useful only if it makes the forecast horizon explicit and preserves mistakes as well as hits. Replacing old forecasts after prices move would create hindsight bias.
 **How it works:** The local-only observer polls adjusted daily data no more frequently than its configured interval, respects the NYSE session calendar, retrains at a configured session cadence, and appends a prediction row with its target date. When that date has a close, it appends a separate outcome row keyed to the original prediction. The endpoints do not include a broker or order-submission interface. The dashboard labels its hit rate as based on resolved observations, not a backtest or expected future accuracy.
 **Tiny example:** A Monday forecast stays in the JSONL ledger; after Tuesday's session the realized Monday-close-to-Tuesday-close return is appended as its outcome.
-**In our code:** `src/srp/live/market.py::PaperMarketObserver` and `tests/test_market.py`.
+**In our code:** `src/srp/live/market.py::LiveMarketObserver` and `tests/test_market.py`.
 **Common mistake:** Counting an unresolved forecast as a losing result or silently revising its direction.
 **Quick check:** Does “paper” mean the observer submits a small live order?
 No. It stores forecasts and outcomes only.
