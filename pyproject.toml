@@ -15,6 +15,7 @@ dependencies = [
   "pyarrow==24.0.0",
   "scikit-learn==1.9.0",
   "scipy==1.18.0",
+  "pandas-market-calendars==5.6.1",
   "pydantic==2.12.3",
   "PyYAML==6.0.3",
   "typer==0.24.1",

@@ -13,3 +13,5 @@
 - **Parquet:** Columnar file format used for typed analytical data.
 - **Target:** Quantity a model is trained to predict.
 - **Walk-forward validation:** Chronological evaluation that trains on the past and tests on later observations.
+- **Survivorship bias:** Historical evaluation distortion caused by including only assets that survive or remain listed today.
+- **yfinance:** Open-source Python client for retrieving market data exposed by Yahoo Finance.

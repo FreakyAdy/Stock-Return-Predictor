@@ -5,3 +5,8 @@
 - Added strict Pydantic settings, YAML defaults, and exact dependency pins; the LSTM dependency is an explicit extra so CPU installs do not download a large framework unnecessarily.
 - The first config test exposed recursive assignment from a Pydantic after-validator; normalization now uses `object.__setattr__`, and all 3 configuration tests pass.
 - The parsed default specifies 7 tickers, 1,260 initial training observations, and 10,000 bootstrap resamples; these values came from executing the loader.
+
+## Phase 2 — data layer
+- Added yfinance 1.8.0 downloads with explicit adjusted-price and MultiIndex handling, retry/backoff, cache-first loading, parquet plus digest metadata, universe files, and NYSE/NSE session validation.
+- A cache round-trip initially differed because parquet restores the named date index without its in-memory frequency annotation; cache writes now standardize the index name and the test compares the persisted values rather than transient frequency metadata.
+- All 11 current tests pass. A live AAPL request for 2025-01-02 through 2025-01-10 returned 5 bars (through 2025-01-08), confirming the adjusted close pipeline works against Yahoo data.
