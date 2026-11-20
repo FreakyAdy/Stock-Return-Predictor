@@ -1,0 +1,9 @@
+model:
+  name: random_forest
+  task: regression
+validation:
+  mode: expanding
+  initial_train_size: 1260
+  test_size: 21
+  refit_frequency: 21
+  embargo: 1

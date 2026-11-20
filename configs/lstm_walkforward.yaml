@@ -1,0 +1,13 @@
+model:
+  name: lstm
+  task: regression
+  lstm_window: 20
+  lstm_hidden_size: 32
+  lstm_layers: 1
+  lstm_epochs: 30
+validation:
+  mode: expanding
+  initial_train_size: 1260
+  test_size: 21
+  refit_frequency: 21
+  embargo: 1

@@ -1,0 +1,59 @@
+data:
+  tickers: [SPY, QQQ, AAPL, MSFT, JPM, XOM, ^VIX]
+  benchmark: SPY
+  vix_ticker: ^VIX
+  start_date: 2012-01-01
+  cache_dir: data/cache
+  refresh: false
+  retries: 4
+  retry_backoff_seconds: 1.0
+  validation_policy: warn
+  absurd_return_threshold: 0.40
+  min_history: 1500
+features:
+  return_lags: 20
+  dead_zone: 0.0
+  warmup: 200
+validation:
+  mode: expanding
+  initial_train_size: 1260
+  test_size: 21
+  refit_frequency: 21
+  embargo: 1
+  inner_splits: 3
+  tune: false
+model:
+  name: random_forest
+  task: regression
+  random_seed: 42
+  n_estimators: 150
+  max_depth: 6
+  min_samples_leaf: 20
+  max_features: sqrt
+  lstm_window: 20
+  lstm_hidden_size: 32
+  lstm_layers: 1
+  lstm_dropout: 0.1
+  lstm_epochs: 30
+  lstm_learning_rate: 0.001
+  lstm_weight_decay: 0.0001
+  lstm_batch_size: 64
+backtest:
+  signal: sign
+  threshold: 0.0
+  timing: close_to_close
+  commission_bps: 2.0
+  slippage_bps: 1.0
+  borrow_annual_rate: 0.03
+  financing_annual_rate: 0.0
+  target_annual_volatility: 0.10
+  leverage_cap: 1.0
+monte_carlo:
+  n_resamples: 10000
+  seed: 2026
+  sensitivity_costs_bps: [0, 1, 5, 10, 20]
+  sensitivity_thresholds: [0, 0.001, 0.002, 0.005]
+  sensitivity_refit_frequencies: [1, 5, 21]
+  permutation_resamples: 1000
+output_dir: runs
+log_level: INFO
