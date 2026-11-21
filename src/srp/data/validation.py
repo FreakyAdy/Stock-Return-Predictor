@@ -111,6 +111,38 @@ def validate_data(
             )
             cleaned[ticker] = frame
             continue
+        empty_bars = frame[list(required)].isna().all(axis=1)
+        if empty_bars.any():
+            for timestamp in frame.index[empty_bars]:
+                report.issues.append(
+                    DataIssue(
+                        ticker,
+                        "empty_ohlcv_bar",
+                        Severity.WARNING,
+                        "All OHLCV fields are missing; empty bar row removed",
+                        timestamp.date().isoformat(),
+                    )
+                )
+            report.dropped_rows[ticker] = int(empty_bars.sum())
+            frame = frame.loc[~empty_bars]
+        incomplete_bars = frame[list(required)].isna().any(axis=1)
+        if incomplete_bars.any():
+            severity = Severity.ERROR if policy == "fail" else Severity.WARNING
+            for timestamp in frame.index[incomplete_bars]:
+                report.issues.append(
+                    DataIssue(
+                        ticker,
+                        "incomplete_ohlcv_bar",
+                        severity,
+                        "One or more OHLCV fields are missing",
+                        timestamp.date().isoformat(),
+                    )
+                )
+            if policy == "drop":
+                report.dropped_rows[ticker] = report.dropped_rows.get(ticker, 0) + int(
+                    incomplete_bars.sum()
+                )
+                frame = frame.loc[~incomplete_bars]
         invalid = (frame[["Open", "High", "Low", "Close"]] <= 0).any(axis=1)
         for timestamp in frame.index[invalid]:
             report.issues.append(
@@ -123,7 +155,7 @@ def validate_data(
                 )
             )
         if policy == "drop" and invalid.any():
-            report.dropped_rows[ticker] = int(invalid.sum())
+            report.dropped_rows[ticker] = report.dropped_rows.get(ticker, 0) + int(invalid.sum())
             frame = frame.loc[~invalid]
         if len(frame):
             sessions = _calendar_sessions(ticker, frame.index.min(), frame.index.max())

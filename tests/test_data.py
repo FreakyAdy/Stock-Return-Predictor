@@ -99,6 +99,18 @@ def test_validation_flags_outlier_and_can_drop_invalid_price() -> None:
     assert report.dropped_rows["AAPL"] == 1
 
 
+def test_validation_removes_empty_holiday_bars_even_under_warn_policy() -> None:
+    index = pd.DatetimeIndex(["2026-05-22", "2026-05-25", "2026-05-26"])
+    frame = _bars(index)
+    frame.loc[index[1], :] = float("nan")
+
+    cleaned, report = validate_data({"SPY": frame}, min_history=2, policy="warn")
+
+    assert cleaned["SPY"].index.equals(index[[0, 2]])
+    assert report.dropped_rows["SPY"] == 1
+    assert [issue.code for issue in report.issues] == ["empty_ohlcv_bar"]
+
+
 def test_validation_fail_policy_raises_for_short_history() -> None:
     with pytest.raises(ValueError, match="insufficient_history"):
         validate_data(
