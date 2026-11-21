@@ -10,6 +10,7 @@
 - Added yfinance 1.8.0 downloads with explicit adjusted-price and MultiIndex handling, retry/backoff, cache-first loading, parquet plus digest metadata, universe files, and NYSE/NSE session validation.
 - A cache round-trip initially differed because parquet restores the named date index without its in-memory frequency annotation; cache writes now standardize the index name and the test compares the persisted values rather than transient frequency metadata.
 - All 11 current tests pass. A live AAPL request for 2025-01-02 through 2025-01-10 returned 5 bars (through 2025-01-08), confirming the adjusted close pipeline works against Yahoo data.
+- A full-history audit found Yahoo cache rows with all OHLCV fields missing on the 2026-05-25 and 2026-09-07 U.S. market holidays. They are now reported and removed before feature engineering; a regression test confirms this happens under the default `warn` policy.
 
 ## Phase 3 — feature engineering and observer foundation
 - Added backward-looking return, trend, volatility/range, momentum/oscillator, volume, market-context, and calendar features with next-session log-return and sign targets; market context is delayed for NSE symbols.
@@ -49,3 +50,7 @@
 - Wired the single pipeline from cache-first data through OOS forecasts, cost-aware daily ledgers, paired portfolio results, optional Monte Carlo/sensitivity passes, figures, Markdown/HTML reports, and the CLI/replay commands.
 - Added an injected-bars integration test so the complete artifact contract can be checked without making a market-data request; `srp run-all --live` remains pending until the API/frontend phase is connected.
 - The end-to-end fixture exposed a duplicate ticker column and a target/timing mismatch; prediction artifacts now reuse their ticker field, classification folds use probability metrics, and next-open runs train on open-to-close targets. The full current suite has 51 passing tests and one expected skip when the optional PyTorch extra is absent.
+
+## Phase 9 — real-data run and evidence
+- A configured Yahoo run verified 3,746 daily rows per instrument, but its initial pass was interrupted before results were complete. A subsequent full pass showed that two empty holiday rows poisoned 200-session rolling features and truncated OOS predictions at 2026-05-21 despite price files continuing to 2026-11-20.
+- The affected attempt is marked `cancelled` and will not be used for results. Validation now removes and records all-empty OHLCV rows; the full configured run must be repeated before metrics, result notes, or screenshots are finalized.
