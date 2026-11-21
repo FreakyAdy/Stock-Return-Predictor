@@ -38,7 +38,10 @@
 - Added the loopback-only FastAPI dashboard API, bounded event state hub, snapshot plus WebSocket/SSE deltas, sampled artifact reads, analysis endpoints, and append-only event replay.
 - Built the React/TypeScript Live Lab with 11 linked panels, run comparison, global date filtering, fold navigation, layout import/export, learning-note help, bounded UI event batching, LTTB downsampling, and on-demand chart bundles.
 - Added the paper-only daily market observer and prediction/outcome ledger. A fixture verifies one forecast per session, no duplicate writes, and resolution against the configured next-session label; there is no broker adapter.
+- A later market-timing review found that an in-progress Yahoo daily bar could be treated as a final close. The observer now waits through the open session both before issuing a forecast and before resolving an outcome; the expanded deterministic fixture verifies the open-to-close transition.
+- Added state checkpoints every 5,000 accepted events with event-log offsets. On server restart, the Live Lab restores the latest bounded state and applies only later events; recorder tests compare that reconstruction with the live reducer.
 - Browser smoke testing caught unstable empty-array selectors that caused a React render loop. Stable defaults fixed it; Playwright then confirmed all 11 panels mount, and the frontend unit tests and production build pass.
+- Added an opt-in Playwright path using `SRP_E2E_RUN_ID`; after the actual configured run completes it will select saved artifacts and capture the dashboard and paper-observer panels for review.
 - The full Python suite now reports 57 passed and one skipped optional LSTM test; Ruff, mypy, generated event-type checks, config validation, and API tests pass. The 7-instrument default historical run is in progress before result claims are added.
 
 ## Phase 8 — reporting and CLI foundation
