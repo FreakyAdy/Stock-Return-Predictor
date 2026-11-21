@@ -30,6 +30,16 @@ The cache is bypassed and the service fetches the data again.
 **Quick check:** Are extreme returns automatically deleted under the `drop` policy?
 No. They are still reported for review.
 
+### Empty bars and rolling features
+**One-line definition:** An empty bar is a date row whose required OHLCV fields are all missing, not a zero-return market session.
+**Why it matters here:** A placeholder row on a holiday can break every trailing rolling window. With a 200-observation moving average, one empty row can leave that feature missing for roughly the next 200 bars; the training split then silently loses many later forecast dates.
+**How it works:** Validation records the symbol and date, counts the removed row, and removes all-empty OHLCV placeholders before feature construction even under the default `warn` policy. The daily-session check then distinguishes a non-session placeholder from a genuinely missing exchange session. Partially missing bars receive a separate finding.
+**Tiny example:** The full Yahoo history contained all-empty rows on May 25 and September 7, 2026. Removing those rows restored valid SPY features and OOS labels through November 2026.
+**In our code:** `src/srp/data/validation.py::validate_data` and `tests/test_data.py::test_validation_removes_empty_holiday_bars_even_under_warn_policy`.
+**Common mistake:** Counting rows without checking whether their price fields contain usable values.
+**Quick check:** Are the two holiday rows counted as zero-return observations?
+No. They are reported and removed before returns and rolling features are computed.
+
 ### Survivorship bias
 **One-line definition:** Survivorship bias appears when a historical sample contains today's surviving symbols but omits firms that later failed, merged, or delisted.
 **Why it matters here:** The default universe is a set of familiar current tickers, so its historical portfolio results can be rosier than a point-in-time investable universe.
