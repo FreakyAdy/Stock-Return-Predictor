@@ -1,5 +1,38 @@
 # Live visualization
 
+## Using the Live Lab
+
+1. Choose a **finished run** in the top selector. The first finished run is selected by default. Use **Compare runs** to place two saved runs side by side.
+2. Choose a ticker and chart type in **Data Explorer**. The global **Time range** filters linked charts. The chart toolbar supports hover, zoom, pan, and image export.
+3. Select a fold to inspect its test window. Use **Replay events** to animate the recorded run log; replay does not fit models or change artifacts.
+4. **Run experiment** starts a new configured research run. **Start paper observer** in Live Market starts daily forecast tracking; it does not place orders. Layout changes save in this browser and can be exported.
+
+### Is the displayed data real?
+
+Historical prices are adjusted daily bars retrieved from Yahoo Finance and stored with the selected run. `^VIX` is context data, not a tradable portfolio asset. Features, predictions, forecasts, and backtest returns are calculations based on those inputs. Bootstrap paths are resampled historical scenarios, not real trades or future observations. Live Market uses the daily Yahoo Finance feed; until the observer records forecasts and resolved outcomes, its fields correctly show dashes.
+
+The **2,000 sampled observations** label means the chart API limits/downsamples displayed points for browser performance. It does not change the full-resolution data used to fit models or calculate saved metrics.
+
+### Panel and term guide
+
+| Panel | What it shows; key terms |
+|---|---|
+| Control Room | Run progress, completed **stages**, and **event sequence** (the ordered count of recorded updates). |
+| Data Explorer | Adjusted **OHLC** = open, high, low, close; volume is **V** in OHLCV. **Log return** is the logarithm of a price ratio. ADF tests whether a series behaves like it has a unit root; it is not a trade signal. |
+| Feature Lab | **Features** are inputs known at prediction time. **OOS** means out of sample, dates withheld from that model fit. **IC** is the rank correlation between a feature/forecast and later returns. |
+| Walk-forward | **Folds** are chronological train/test windows. Each button selects a held-out test window; fold IC summarizes forecast ranking within that window. |
+| Training Monitor | Random Forest shows trees built; neural models can show **epoch** (one pass through training data), training loss, and validation loss. Dashes mean that metric was not emitted by the selected model. |
+| Prediction Quality | Held-out predictions against realized returns. **RMSE** is typical forecast error size; direction accuracy is the share of signs that match. Neither alone proves profitability. |
+| Backtest Replay | Simulated **equity curve** compared with the benchmark. **Net of costs** includes configured commission/slippage. The slider and Replay button control display playback only. |
+| Monte Carlo Theater | **Bootstrap paths** resample historical return blocks to show uncertainty. **Block length** is the estimated number of consecutive sessions per sampled block; S and C label stationary and circular methods. These are not future-price forecasts. |
+| Inference & Sensitivity | **PSR** estimates the probability the Sharpe exceeds a chosen threshold; **DSR** adjusts for strategy trials; **MTRL** estimates a required evidence length. Heatmap cells show Sharpe under different cost, signal-threshold, and refit assumptions. |
+| Model Race | Compares candidate models on aligned out-of-sample dates. **CAGR** is compound annual growth; **Sharpe** is excess return per unit of volatility; **drawdown** is decline from a previous equity high. |
+| Live Market | Daily paper forecast, **P(up)** (estimated probability of a positive return), and **forward hit rate** (correct directions among outcomes already resolved). No broker connection or order submission exists. |
+
+### Reading the results
+
+Historical backtests and out-of-sample metrics describe the saved sample, not a guarantee of future performance. **Alpha** is benchmark-relative return; **beta** is sensitivity to benchmark movement. A good historical score can still be noise, so check the baselines, bootstrap intervals, permutation tests, DSR, and cost sensitivity together.
+
 ### Versioned event schema
 **One-line definition:** An event is a timestamped fact emitted by the pipeline and described by a versioned data contract.
 **Why it matters here:** The UI must render actual data and know whether fields are compatible when reconnecting to an older run.
