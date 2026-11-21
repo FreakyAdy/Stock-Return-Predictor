@@ -1,41 +1,29 @@
-# Build plan
+# Architecture and completed build plan
+
+All nine planned build phases are implemented. The project has a reproducible real-data run and saved Live Lab evidence. The current implementation and phase history are captured in Git commits and in `docs/learn/BUILD_LOG.md`.
 
 ## Architecture
 
-The package will keep data acquisition, feature construction, model fitting, validation, portfolio accounting, statistical evaluation, reporting, and event visualization in separate modules under `src/srp/`. Pydantic configuration and versioned Pydantic events are the shared contract for the CLI, Streamlit app, live observer, and end-to-end runner. Pandas DataFrames carry dated observations; features at close t map explicitly to the close-to-close return ending at t+1. Each run stores its resolved configuration, input fingerprint, predictions, metrics, plots, report, and append-only event log under a unique `runs/` directory.
+The `srp` package separates configuration, adjusted data acquisition and quality checks, feature construction, model fitting, chronological validation, portfolio accounting, statistical evaluation, reporting, and local observation. Pydantic configuration and typed Pydantic events connect the CLI, Streamlit interface, run pipeline, and Live Lab. Each feature row at close *t* is paired with an explicit forward return ending at *t+1*. Walk-forward preprocessing and model selection use training data only and respect chronological purge gaps.
 
-## Modules and data flow
+Each run writes an isolated directory with resolved configuration, data fingerprints, model provenance, adjusted prices, features, held-out predictions, daily ledgers, metrics, uncertainty outputs, figures, Markdown/HTML reports, and an append-only `events.jsonl` stream. The Live Lab restores a bounded snapshot and event-log offset, then applies later WebSocket or SSE events. Its market observer is daily, paper-only, waits for market close, and records forecasts and resolved outcomes without a broker connection.
 
-1. **Configuration and data** (`config.py`, `data/*`): validate YAML, fetch adjusted daily bars with explicit yfinance arguments, cache parquet plus metadata, and report data quality issues.
-2. **Features and targets** (`features/*`): compute backward-looking stationary features and next-session return/classification targets; join market context by date without filling from the future.
-3. **Models and validation** (`models/*`, `validation/*`): provide baselines, linear and tree estimators, optional LightGBM, and an LSTM; produce chronological OOS predictions using walk-forward folds with a purge gap and training-only preprocessing.
-4. **Portfolio and statistics** (`backtest/*`, `montecarlo/*`): map predictions to positions, account for turnover and costs, calculate benchmark-relative metrics, bootstrap dependent returns, test null signals, and correct Sharpe inference for multiple trials.
-5. **Observable pipeline** (`events/*`, `live/*`): emit versioned typed events through a bounded dispatcher; record/replay exact run streams; provide snapshot-plus-delta WebSocket/SSE/REST and a local dashboard that only observes pipeline events.
-6. **Outputs and interfaces** (`reporting/*`, `cli.py`, `app/*`): persist reproducible artifacts, render a self-contained report and figures, and expose the same library runner via CLI, Streamlit, and Live Lab.
-7. **Quality and learning** (`tests/`, `docs/learn/`): test numerical identities, chronology and leakage, observer purity, replay equivalence, performance budgets, integration behavior, and docs references; write notes alongside the completed phases.
+## Completed phases
 
-## Build phases and commits
+1. **Repository foundation:** pinned package and frontend dependencies, validated YAML settings, logging, Git history, and architecture notes.
+2. **Data layer:** adjusted Yahoo Finance downloads, Parquet caching, universe/session handling, and persisted data-quality diagnostics.
+3. **Features and event core:** backward-looking features and labels, leakage checks, typed events, bounded dispatch, and recorder/replay.
+4. **Models and validation:** baselines, Ridge, Random Forest, optional LightGBM/LSTM, chronological walk-forward folds, purge gaps, and training-only preprocessing.
+5. **Backtesting:** position rules, timing, costs, benchmark-relative analysis, daily ledgers, and risk/return metrics.
+6. **Uncertainty and inference:** paired stationary/circular bootstrap, path fans, null shifts, PSR/DSR/MTRL, and sensitivity analysis.
+7. **Live Lab:** loopback API, event recovery and streaming, 11 linked dashboard panels, replay and run comparison, plus the daily paper observer.
+8. **Reporting and interfaces:** artifact manifests, Markdown/HTML report, CLI, Streamlit page, Dockerfile, generated event types, CI, and documentation.
+9. **Real-data run and evidence:** corrected empty-holiday-bar handling, completed configured run `3f0c0c320b84`, results interpretation, and browser-captured Live Lab screenshots.
 
-1. Repository foundation: packaging, pinned dependencies, configs, validated schemas, logging, plan and learning-note scaffolding.
-2. Data layer: downloader, parquet cache, validation, universe handling, and data notes/tests.
-3. Feature layer: all configured feature families, targets, fold-local transforms, and leakage tests/notes.
-4. Models and chronological validation: baseline, linear, forest, optional GBM, LSTM, metrics, nested tuning, and learning notes.
-5. Backtesting: signal sizing, timing, costs, benchmarks, metrics, and notes/tests.
-6. Monte Carlo and inference: dependent bootstrap, paired comparison, permutation, path fan, PSR/DSR, sensitivity, and notes/tests.
-7. Observable Live Lab: event schema, bounded bus, recorder/replayer, API server, frontend, market forward-test mode, panel tests, and the visualization learning note.
-8. Reporting and interfaces: run manager, figures, HTML/Markdown report, CLI, Streamlit learn page, Docker, CI, and docs tests.
-9. Real-data run: execute the configured end-to-end pipeline, inspect artifacts, write results into README, `12_RESULTS_EXPLAINED.md`, and Live Lab evidence, then run quality checks and commit final evidence.
+## Validation and known limits
 
-Each phase will be committed after its implementation and checks. The learning log records decisions and actual defects as they occur.
+The source includes numerical, leakage, chronology, event recovery, API, and frontend checks. The final Python suite completed with 58 passing tests and one expected skip for the optional LSTM dependency. Ruff, mypy, generated TypeScript event types, config validation, and whitespace checks pass. The frontend production build and both saved-run Playwright checks pass with the completed real run.
 
-## Main risks and controls
+Research outputs remain sensitive to vendor data revisions, model and strategy choices, universe selection, and cost assumptions. Yahoo Finance history is not a point-in-time survivorship-free database. VIX is used as context rather than an investable asset. Statistical results describe this sample and do not guarantee future returns. The optional LightGBM and LSTM estimators were not installed for the completed run and are recorded as unavailable in its artifacts.
 
-- Yahoo data availability, API rate limits, and terms can prevent a fresh run; the downloader will retry and report the failure clearly, and the real-data evidence will never be fabricated.
-- A wide ticker universe can create survivorship and missing-calendar biases; these limits will be surfaced, dates aligned explicitly, and no dead tickers silently omitted.
-- Daily return labels overlap the feature timestamp; target shifts, train/test purge gaps, and perturbation tests will verify chronology.
-- Financial return distributions are dependent and heavy-tailed; block bootstrap and paired null tests are preferred to IID-only claims, with multiple-testing correction.
-- Ten thousand resamples and LSTM folds can be expensive; sample count and model settings stay configurable while defaults meet the requested standard.
-- Exact numerical determinism can vary by device and library; seeds, software versions, config hashes, and Git revision will be recorded.
-- Event delivery must not change research outputs. High-frequency progress may be dropped under bounded backpressure, while stage/fold/metric/error events remain critical; the dashboard reconstructs from a snapshot plus persisted events.
-- Live market display uses yfinance only as context and updates daily model predictions after a daily close. Forward predictions are append-only, paper-only, and never presented as tick-level forecasts.
-- The machine has Python 3.14.3, pandas 3.0.2, scikit-learn 1.9.0, PyTorch 2.10.0+cu126, and initially lacked yfinance; yfinance 1.8.0 is now installed and verified against the documented download arguments. FastAPI 0.120, uvicorn 0.38, Node 24.14, and npm 11.11 are also installed. Current official docs confirm the explicit `auto_adjust` and `multi_level_index` options, LSTM interface, FastAPI streaming response pattern, and Vite's React/TypeScript and type-check workflow.
+The completed run's metrics and limitations are described in [`docs/learn/12_RESULTS_EXPLAINED.md`](learn/12_RESULTS_EXPLAINED.md). The full build record is [`docs/learn/BUILD_LOG.md`](learn/BUILD_LOG.md).
