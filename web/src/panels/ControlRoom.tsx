@@ -15,8 +15,8 @@ export default function ControlRoom({ help }: { help: () => void }) {
   const logs = state?.logs ?? [];
   const active = ["running", "queued"].includes(state?.status ?? "");
   const completion = useMemo(() => {
-    const values = Object.values(stages).map((stage) => Number(stage.progress ?? 0));
-    return values.length ? Math.round(100 * values.reduce((a, b) => a + b, 0) / values.length) : 0;
+    const values = Object.values(stages).map(stageProgress);
+    return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
   }, [stages]);
   async function start() {
     const result = await api<RunSummary & { run_dir: string }>("/api/runs/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
@@ -40,8 +40,16 @@ export default function ControlRoom({ help }: { help: () => void }) {
     <div className="stage-list">{Object.entries(stages).map(([name, stage]) => <div className="stage-row" key={name}>
       <span className={`stage-dot ${String(stage.status)}`}/><span className="stage-name">{name.replaceAll("_", " ")}</span>
       <span className="muted">{stage.elapsed_seconds == null ? String(stage.status) : `${Number(stage.elapsed_seconds).toFixed(1)}s`}</span>
-      <div className="progress-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(stage.progress ?? (stage.status === "finished" ? 1 : 0) * 100)))}%` }}/></div>
+      <div className="progress-track"><i style={{ width: `${stageProgress(stage)}%` }}/></div>
     </div>)}</div>
     <div className="scroll-log">{logs.slice(-8).reverse().map((log, i) => <div key={i}><span className="muted">{String(log.timestamp ?? "").slice(11, 19)}</span> {String(log.message ?? "pipeline event")}</div>)}</div>
   </Panel>;
+}
+
+function stageProgress(stage: Record<string, unknown>): number {
+  if (stage.status === "finished") return 100;
+  const progress = Number(stage.progress ?? 0);
+  if (!Number.isFinite(progress)) return 0;
+  const percent = progress <= 1 ? progress * 100 : progress;
+  return Math.max(0, Math.min(100, percent));
 }

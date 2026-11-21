@@ -18,16 +18,26 @@ test("serves the loopback lab and mounts all research panels", async ({ page, re
 });
 
 test("renders saved market artifacts from a completed research run", async ({ page }) => {
+  page.on("pageerror", (error) => console.error("browser page error:", error.message));
+  page.on("console", (message) => { if (message.type() === "error") console.error("browser console error:", message.text()); });
   const runId = process.env.SRP_E2E_RUN_ID;
   test.skip(!runId, "Set SRP_E2E_RUN_ID to an actual completed run for evidence capture.");
 
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/");
   await page.getByLabel("Choose run").selectOption(runId!);
+  await expect(page.locator(".subheader")).toContainText(runId!, { timeout: 30_000 });
+  await expect(page.locator(".grid-item").nth(0).locator(".stat-card").first().locator(".stat-value")).toHaveText("100%");
   await expect(page.getByText("2,000 sampled observations", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".subheader")).toContainText(runId!);
+  await expect(page.getByText("LIVE MARKET VIEW", { exact: false })).toBeVisible();
+  const dataPanel = page.locator(".grid-item").nth(1);
+  await dataPanel.scrollIntoViewIfNeeded();
+  await expect(dataPanel.locator(".js-plotly-plot")).toBeVisible({ timeout: 30_000 });
+  const marketPanel = page.locator(".grid-item").nth(10);
+  await marketPanel.scrollIntoViewIfNeeded();
+  await expect(marketPanel.locator(".js-plotly-plot")).toBeVisible({ timeout: 30_000 });
 
   await mkdir("../docs/evidence", { recursive: true });
-  await page.screenshot({ path: "../docs/evidence/live-lab-real-run.png" });
-  await page.locator(".grid-item").nth(10).screenshot({ path: "../docs/evidence/live-lab-paper-observer.png" });
+  await page.screenshot({ path: "../docs/evidence/live-lab-real-run.png", fullPage: true });
+  await marketPanel.screenshot({ path: "../docs/evidence/live-lab-paper-observer.png" });
 });
