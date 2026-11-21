@@ -9,7 +9,15 @@ import { useLabStore } from "../store";
 export default function Significance({ help }: { help: () => void }) {
   const runId = useLabStore((s) => s.runId); const [result, setResult] = useState<Record<string, unknown> | null>(null); const [error, setError] = useState("");
   const { data: sensitivity } = useRunData<{ rows: Record<string, unknown>[] }>("sensitivity");
-  useEffect(() => { let alive = true; if (!runId) return; void getArtifactText(runId, "monte_carlo/significance.json").then((text) => { if (alive) setResult(JSON.parse(text) as Record<string, unknown>); }).catch((e: unknown) => { if (alive) setError(String(e)); }); return () => { alive = false; }; }, [runId]);
+  useEffect(() => {
+    let alive = true;
+    setResult(null); setError("");
+    if (!runId) return () => { alive = false; };
+    void getArtifactText(runId, "monte_carlo/significance.json")
+      .then((text) => { if (alive) setResult(JSON.parse(text) as Record<string, unknown>); })
+      .catch((e: unknown) => { if (alive) setError(String(e)); });
+    return () => { alive = false; };
+  }, [runId]);
   const cells = sensitivity?.rows ?? [];
   const frequencies = [...new Set(cells.map((cell) => Number(cell.refit_frequency)))].filter(Number.isFinite);
   const frequency = frequencies[0];

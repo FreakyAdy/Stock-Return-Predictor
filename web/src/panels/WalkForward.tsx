@@ -9,7 +9,15 @@ const EMPTY_FOLDS: Record<string, Record<string, unknown>> = {};
 
 export default function WalkForward({ help }: { help: () => void }) {
   const runId = useLabStore((s) => s.runId); const [rows, setRows] = useState<Record<string, string>[]>([]); const [error, setError] = useState("");
-  useEffect(() => { let alive = true; if (!runId) return; void getArtifactText(runId, "fold_metrics.csv").then((text) => { if (alive) setRows(parseCsv(text)); }).catch((e: unknown) => { if (alive) setError(String(e)); }); return () => { alive = false; }; }, [runId]);
+  useEffect(() => {
+    let alive = true;
+    setRows([]); setError("");
+    if (!runId) return () => { alive = false; };
+    void getArtifactText(runId, "fold_metrics.csv")
+      .then((text) => { if (alive) setRows(parseCsv(text)); })
+      .catch((e: unknown) => { if (alive) setError(String(e)); });
+    return () => { alive = false; };
+  }, [runId]);
   const folds = useLabStore((s) => s.state?.folds ?? EMPTY_FOLDS);
   const chart = useMemo(() => {
     const points = rows.length

@@ -64,5 +64,5 @@ export function Plot({ data, title, height = 230, kind }: { data: TraceInput[]; 
     if (plotlyRef.current && element && visible && data.length) void plotlyRef.current.react(element, data as Data[], layout, config);
   }, [data, layout, config, visible]);
 
-  return data.length ? <div className="plot-wrap" ref={ref} aria-label={title ?? "interactive chart"} data-chart-kind={kind ?? traceBundle} /> : <div className="empty-chart">No chart data in this run yet.</div>;
+  return data.length ? <div className="plot-wrap" ref={ref} style={{ height }} aria-label={title ?? "interactive chart"} data-chart-kind={kind ?? traceBundle} /> : <div className="empty-chart">No chart data in this run yet.</div>;
 }

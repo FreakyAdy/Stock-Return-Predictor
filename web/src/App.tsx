@@ -67,7 +67,9 @@ function App() {
   const refreshRuns = useCallback(async () => {
     try {
       const found = await api<RunSummary[]>("/api/runs"); setRuns(found);
-      if (!useLabStore.getState().runId && found.length) setRunId(found[0].run_id);
+      if (!useLabStore.getState().runId && found.length) {
+        setRunId(found.find((run) => run.status === "finished")?.run_id ?? found[0].run_id);
+      }
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
   }, [setRuns, setRunId]);
 
