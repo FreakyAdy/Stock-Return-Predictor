@@ -85,7 +85,18 @@ def test_paper_observer_waits_for_close_then_appends_next_session_outcome(
         assert sum(json.loads(line).get("kind") == "prediction" for line in initial_lines) == 1
 
         available["prices"] = _prices(361)
-        second = observer.poll_once()
+        open_date = pd.Timestamp(available["prices"]["SPY"].index[-1])
+        open_time = open_date.tz_localize("America/New_York").replace(hour=15).to_pydatetime()
+        monkeypatch.setattr(observer, "_market_status", lambda now: "market_open")
+        open_state = observer.poll_once(now=open_time)
+        open_lines = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+        assert open_state["status"] == "market_open"
+        assert sum(row.get("kind") == "outcome" for row in open_lines) == 0
+        assert sum(row.get("kind") == "prediction" for row in open_lines) == 1
+
+        closed_time = open_date.tz_localize("America/New_York").replace(hour=17).to_pydatetime()
+        monkeypatch.setattr(observer, "_market_status", lambda now: "market_closed")
+        second = observer.poll_once(now=closed_time)
         lines = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
         forecasts = [row for row in lines if row.get("kind") == "prediction"]
         outcomes = [row for row in lines if row.get("kind") == "outcome"]

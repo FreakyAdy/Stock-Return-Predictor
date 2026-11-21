@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -144,8 +145,11 @@ class LiveMarketObserver:
                     outcomes.add(str(row.get("prediction_id", "")))
         return prediction_dates, predictions, outcomes
 
-    def poll_once(self) -> dict[str, object]:
+    def poll_once(self, *, now: datetime | None = None) -> dict[str, object]:
         """Fetch current daily history, settle mature forecasts, then forecast a new close."""
+        current_time = now or datetime.now(UTC)
+        if current_time.tzinfo is None:
+            raise ValueError("poll time must include a timezone")
         prices = self._fetch()
         if self.ticker not in prices:
             raise ValueError(f"live data response omitted {self.ticker}")
@@ -153,17 +157,20 @@ class LiveMarketObserver:
         if frame.empty:
             raise ValueError("live price history is empty")
         latest_date = pd.Timestamp(frame.index[-1]).normalize()
-        now = datetime.now(UTC)
-        market_status = self._market_status(now)
+        market_status = self._market_status(current_time)
+        exchange_date = current_time.astimezone(ZoneInfo("America/New_York")).date()
         latest_close = float(frame["Close"].iloc[-1])
         self.emitter.emit(
             "live_tick",
             {
                 "ticker": self.ticker,
                 "price": latest_close,
-                "timestamp": now.isoformat(),
+                "timestamp": current_time.isoformat(),
                 "stale_seconds": max(
-                    0.0, (now - latest_date.to_pydatetime().replace(tzinfo=UTC)).total_seconds()
+                    0.0,
+                    (
+                        current_time - latest_date.to_pydatetime().replace(tzinfo=UTC)
+                    ).total_seconds(),
                 ),
                 "market_status": market_status,
             },
@@ -188,6 +195,9 @@ class LiveMarketObserver:
             if future_dates.empty:
                 continue
             outcome_date = pd.Timestamp(future_dates[0]).normalize()
+            if market_status == "market_open" and outcome_date.date() == exchange_date:
+                # The current session's Yahoo daily close is still provisional.
+                continue
             realized = features.loc[prediction_date, "target_return"]
             if pd.isna(realized):
                 continue
@@ -202,7 +212,7 @@ class LiveMarketObserver:
                 "direction_correct": bool(
                     (float(str(prediction["predicted_return"])) > 0) == (realized_return > 0)
                 ),
-                "resolved_at": now.isoformat(),
+                "resolved_at": current_time.isoformat(),
             }
             self._append(outcome)
             resolved.add(prediction_id)
@@ -284,7 +294,7 @@ class LiveMarketObserver:
                                 {
                                     "kind": "diagnostic",
                                     "ticker": self.ticker,
-                                    "asof": now.isoformat(),
+                                    "asof": current_time.isoformat(),
                                     "folds": _json_safe(diagnostic.fold_metrics),
                                 }
                             )
@@ -347,7 +357,7 @@ class LiveMarketObserver:
                             "position": float(position),
                             "model_version": self._model_version,
                             "status": "pending_outcome",
-                            "generated_at": now.isoformat(),
+                            "generated_at": current_time.isoformat(),
                         }
                         self._append({"kind": "prediction", **prediction_payload})
                         self.emitter.emit(
@@ -357,10 +367,11 @@ class LiveMarketObserver:
         updates = {
             "status": status,
             "last_price": latest_close,
-            "last_update": now.isoformat(),
+            "last_update": current_time.isoformat(),
             "data_session": latest_date.date().isoformat(),
             "stale_seconds": max(
-                0.0, (now - latest_date.to_pydatetime().replace(tzinfo=UTC)).total_seconds()
+                0.0,
+                (current_time - latest_date.to_pydatetime().replace(tzinfo=UTC)).total_seconds(),
             ),
             "market_status": market_status,
             "latest_prediction": prediction_payload
@@ -385,8 +396,9 @@ class LiveMarketObserver:
         try:
             import pandas_market_calendars as calendars
 
+            market_date = now.astimezone(ZoneInfo("America/New_York")).date().isoformat()
             schedule = calendars.get_calendar("NYSE").schedule(
-                start_date=now.date().isoformat(), end_date=now.date().isoformat()
+                start_date=market_date, end_date=market_date
             )
             if schedule.empty:
                 return "market_closed"
