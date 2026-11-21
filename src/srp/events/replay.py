@@ -10,9 +10,13 @@ from pathlib import Path
 from srp.events.schema import EventEnvelope, parse_event
 
 
-def iter_events(path: str | Path) -> Iterator[EventEnvelope]:
+def iter_events(path: str | Path, *, start_offset: int = 0) -> Iterator[EventEnvelope]:
     """Read and validate event envelopes, skipping unknown forward versions safely."""
+    if start_offset < 0:
+        raise ValueError("event start offset must be nonnegative")
     with Path(path).open(encoding="utf-8") as stream:
+        if start_offset:
+            stream.seek(start_offset)
         for line_number, line in enumerate(stream, 1):
             if not line.strip():
                 continue

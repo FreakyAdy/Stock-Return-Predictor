@@ -89,7 +89,8 @@ class RunSession:
         snapshot = self.hub.snapshot(self.run_id)
         if final_state is not None:
             snapshot["summary"] = final_state.get("summary", final_state)
-        self.recorder.write_snapshot(snapshot, max(self.recorder.count, 1))
+        sequence = snapshot.get("sequence", 0)
+        self.recorder.write_snapshot(snapshot, max(sequence, 1) if isinstance(sequence, int) else 1)
         self.recorder.close()
 
 
@@ -104,10 +105,12 @@ def create_run_session(
     run_dir = root / f"{timestamp}_{identifier}"
     run_dir.mkdir(parents=False, exist_ok=False)
     bus = EventBus(max_queue_size=10_000)
-    recorder = EventRecorder(run_dir)
-    recorder.attach(bus)
     materialized_state = hub or EventHub()
     bus.subscribe(materialized_state.publish)
+    recorder = EventRecorder(
+        run_dir, snapshot_provider=lambda: materialized_state.snapshot(identifier)
+    )
+    recorder.attach(bus)
     emitter = EventEmitter(bus, identifier)
     return RunSession(
         identifier,

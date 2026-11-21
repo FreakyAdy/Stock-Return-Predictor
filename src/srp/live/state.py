@@ -46,6 +46,42 @@ class RunState:
     sequence: int = 0
     last_timestamp: str | None = None
 
+    @classmethod
+    def from_dict(cls, snapshot: dict[str, object]) -> RunState:
+        """Restore a bounded state projection from a persisted JSON snapshot."""
+        run_id = snapshot.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            raise ValueError("state snapshot is missing its run_id")
+        state = cls(run_id)
+        state.status = str(snapshot.get("status", "pending"))
+        state.stage = str(snapshot.get("stage", "pipeline"))
+        state.started_at = _optional_string(snapshot.get("started_at"))
+        state.finished_at = _optional_string(snapshot.get("finished_at"))
+        error = snapshot.get("error")
+        state.error = error if isinstance(error, dict) else None
+        state.config = _mapping(snapshot.get("config"))
+        state.stage_status = _nested_mapping(snapshot.get("stage_status"))
+        state.folds = _nested_mapping(snapshot.get("folds"))
+        state.latest_metrics = _mapping(snapshot.get("latest_metrics"))
+        state.ticker_rows = _row_queues(snapshot.get("ticker_rows"), 1_000)
+        state.feature_batches = _nested_mapping(snapshot.get("feature_batches"))
+        state.tree_progress = _nested_mapping(snapshot.get("tree_progress"))
+        state.epoch_events = deque(_rows(snapshot.get("epoch_events")), maxlen=2_000)
+        state.backtest_rows = _row_queues(snapshot.get("backtest_rows"), 10_000)
+        state.mc_progress = _mapping(snapshot.get("mc_progress"))
+        state.mc_batches = deque(_rows(snapshot.get("mc_batches")), maxlen=200)
+        state.null_samples = deque(_rows(snapshot.get("null_samples")), maxlen=2_000)
+        state.sensitivity_cells = deque(_rows(snapshot.get("sensitivity_cells")), maxlen=10_000)
+        state.live_ticks = deque(_rows(snapshot.get("live_ticks")), maxlen=5_000)
+        state.live_predictions = deque(_rows(snapshot.get("live_predictions")), maxlen=5_000)
+        state.live_outcomes = deque(_rows(snapshot.get("live_outcomes")), maxlen=5_000)
+        state.resources = deque(_rows(snapshot.get("resources")), maxlen=1_000)
+        state.logs = deque(_rows(snapshot.get("logs")), maxlen=2_000)
+        sequence = snapshot.get("sequence", 0)
+        state.sequence = sequence if isinstance(sequence, int) and sequence >= 0 else 0
+        state.last_timestamp = _optional_string(snapshot.get("last_timestamp"))
+        return state
+
     def apply(self, event: EventEnvelope) -> None:
         """Apply one event; all collections have explicit bounds or final cardinality."""
         if event.run_id != self.run_id:
@@ -210,3 +246,29 @@ class EventHub:
     def unsubscribe(self, run_id: str, channel: Queue[EventEnvelope]) -> None:
         with self._lock:
             self._queues.get(run_id, set()).discard(channel)
+
+
+def _mapping(value: object) -> dict[str, object]:
+    return value if isinstance(value, dict) else {}
+
+
+def _nested_mapping(value: object) -> dict[str, dict[str, object]]:
+    return {str(key): item for key, item in _mapping(value).items() if isinstance(item, dict)}
+
+
+def _rows(value: object) -> list[dict[str, object]]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _row_queues(value: object, maxlen: int) -> dict[str, deque[dict[str, object]]]:
+    if not isinstance(value, dict):
+        return {}
+    return {
+        str(key): deque(_rows(rows), maxlen=maxlen)
+        for key, rows in value.items()
+        if isinstance(rows, list)
+    }
+
+
+def _optional_string(value: object) -> str | None:
+    return value if isinstance(value, str) else None

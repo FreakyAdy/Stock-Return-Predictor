@@ -162,11 +162,27 @@ def create_live_app(
         live_state = app.state.hub.snapshot(run_id)
         if live_state.get("sequence", 0):
             return live_state
+        run_directory = directory or find_run(run_id)
         state = RunState(run_id)
-        events = (directory or find_run(run_id)) / "events.jsonl"
+        event_offset = 0
+        snapshots = sorted((run_directory / "snapshots").glob("state_*.json"), reverse=True)
+        for snapshot_path in snapshots:
+            snapshot = _read_json(snapshot_path)
+            if not isinstance(snapshot, dict) or snapshot.get("run_id") != run_id:
+                continue
+            try:
+                state = RunState.from_dict(snapshot)
+            except ValueError:
+                continue
+            offset = snapshot.get("_event_log_offset", 0)
+            if isinstance(offset, int) and offset >= 0:
+                event_offset = offset
+            break
+        events = run_directory / "events.jsonl"
         if events.is_file():
-            for event in iter_events(events):
-                state.apply(event)
+            for event in iter_events(events, start_offset=event_offset):
+                if (event.sequence or 0) > state.sequence:
+                    state.apply(event)
         return state.as_dict()
 
     def run_worker(config: AppConfig, skip_statistics: bool, session: RunSession) -> None:

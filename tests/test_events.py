@@ -14,6 +14,7 @@ from srp.events.recorder import EventRecorder
 from srp.events.replay import iter_events, replay_events
 from srp.events.schema import EventEnvelope, parse_event
 from srp.features.engineering import assemble_features
+from srp.live.state import EventHub, RunState
 
 
 def _prices(n: int = 320, seed: int = 5) -> pd.DataFrame:
@@ -90,9 +91,16 @@ def test_noncritical_events_drop_but_critical_events_are_delivered() -> None:
 
 def test_recorder_replay_reconstructs_event_state(tmp_path) -> None:
     bus = EventBus(max_queue_size=16)
-    recorder = EventRecorder(tmp_path, snapshot_interval=2)
+    hub = EventHub()
+    run_id = "recorded-run"
+    bus.subscribe(hub.publish)
+    recorder = EventRecorder(
+        tmp_path,
+        snapshot_interval=2,
+        snapshot_provider=lambda: hub.snapshot(run_id),
+    )
     recorder.attach(bus)
-    emitter = EventEmitter(bus, "recorded-run")
+    emitter = EventEmitter(bus, run_id)
     emitter.emit("run_started", {"config": "abc"})
     emitter.emit("stage_started", {"name": "features"})
     emitter.emit("stage_finished", {"elapsed_seconds": 1.2})
@@ -105,7 +113,13 @@ def test_recorder_replay_reconstructs_event_state(tmp_path) -> None:
     )
     assert count == 3
     assert replayed == live_types == ["run_started", "stage_started", "stage_finished"]
-    assert recorder.write_snapshot({"events": replayed}, sequence=3).is_file()
+    snapshot_path = tmp_path / "snapshots" / "state_000000000002.json"
+    assert snapshot_path.is_file()
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    restored = RunState.from_dict(snapshot)
+    for event in iter_events(recorder.event_path, start_offset=snapshot["_event_log_offset"]):
+        restored.apply(event)
+    assert restored.as_dict() == hub.snapshot(run_id)
     lines = [
         json.loads(line) for line in recorder.event_path.read_text(encoding="utf-8").splitlines()
     ]
